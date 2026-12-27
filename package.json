@@ -1,0 +1,23 @@
+{
+  "name": "aqua-rush",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Aqua Rush - a hyper-casual canal boat racing game built with vanilla JavaScript and Canvas 2D. No dependencies, no build step.",
+  "keywords": [
+    "game",
+    "html5",
+    "canvas",
+    "boat-racing",
+    "hyper-casual",
+    "javascript"
+  ],
+  "license": "MIT",
+  "scripts": {
+    "dev": "python3 -m http.server 3000",
+    "start": "python3 -m http.server 3000",
+    "check": "node --check app.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
