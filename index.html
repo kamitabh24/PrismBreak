@@ -4,59 +4,103 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="cog-brand" content="none" />
-    <meta name="theme-color" content="#0b7f96" />
-    <meta name="description" content="Aqua Rush, a hyper-casual boat racing game on a turquoise canal." />
-    <title>Aqua Rush - Boat Racing</title>
+    <meta name="theme-color" content="#0d2338" />
+    <meta name="description" content="Ridge Runner, a 3D lakeside mountain pass driving game. Two laps, time attack, cruise or sport." />
+    <title>Ridge Runner - Mountain Pass Time Attack</title>
     <link
       rel="icon"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='32' fill='%232ad0d8'/%3E%3Cpath d='M10 38c8-6 14-6 22 0s14 6 22 0v8c-8 6-14 6-22 0s-14-6-22 0z' fill='%23fff'/%3E%3Cpath d='M18 26l14-12 14 12z' fill='%23ff4fa3'/%3E%3C/svg%3E"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23132a44'/%3E%3Cpath d='M6 44l16-24 10 14 8-10 18 20z' fill='%23ff7a2f'/%3E%3Cpath d='M22 20l10 14 4-5-4 9-10-14z' fill='%23fff'/%3E%3Cpath d='M6 48h52v6H6z' fill='%233b3e42'/%3E%3C/svg%3E"
     />
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
     <div id="game">
-      <canvas id="scene" aria-label="Boat racing game canvas"></canvas>
+      <canvas id="scene" aria-label="3D mountain road driving game canvas"></canvas>
+      <div id="vignette" aria-hidden="true"></div>
 
-      <div id="hud">
-        <div class="hud-row hud-top">
+      <div id="hud" class="is-hidden">
+        <div class="hud-top">
           <div class="hud-col">
-            <div class="pill level-pill">
-              <span class="level-num" id="levelNum">1</span>
-              <span class="level-label">Level</span>
-            </div>
-            <div class="pill progress-pill">
-              <span class="progress-track"><i id="progressFill"></i></span>
-              <span id="progressPct">0%</span>
-            </div>
+            <div class="pill mode-pill"><span class="dot" aria-hidden="true"></span><span id="modeName">Cruise</span></div>
+            <div class="pill lap-pill"><span class="tag">LAP</span><b id="lapNum">1</b><span class="of">/ <span id="lapTotal">2</span></span></div>
+            <div class="pill time-pill" id="timePill"><span class="tag">TIME</span><b id="timeVal">0:00.0</b></div>
+            <div class="pill best-pill"><span class="tag">BEST</span><b id="bestVal">--</b></div>
           </div>
 
-          <div class="hud-col hud-right">
-            <div class="pill coin-pill">
-              <span class="coin-ico" aria-hidden="true"></span>
-              <span id="coinCount">0</span>
-            </div>
-            <div class="pill time-pill" id="clock">0:00.0</div>
-            <div class="pill place-pill" id="place">1st / 4</div>
+          <div class="map-box">
+            <canvas id="minimap" width="180" height="164" aria-label="Minimap"></canvas>
           </div>
         </div>
 
-        <div class="hud-row hud-bottom">
-          <div class="boost-box">
-            <span class="boost-label">Boost</span>
-            <span class="boost-track"><i id="boostFill"></i></span>
+        <div class="hud-center">
+          <div class="progress" aria-hidden="true">
+            <span class="progress-fill" id="lapFill"></span>
+            <span class="tick t1"></span><span class="tick t2"></span><span class="tick t3"></span>
+            <span class="progress-dot" id="lapDot"></span>
+          </div>
+          <div class="delta" id="delta" aria-live="polite"></div>
+        </div>
+
+        <div class="hud-bottom">
+          <div class="speedo-box">
+            <canvas id="speedo" width="220" height="150" aria-label="Speedometer"></canvas>
           </div>
 
-          <div class="lap-badge" aria-label="Lap"><span id="lapNum">1</span></div>
+          <div class="hint" id="hint">C camera &middot; R reset &middot; Esc pause</div>
 
-          <button id="boostBtn" type="button" aria-label="Hold to boost">Turbo</button>
+          <div class="cam-pill" id="camName">Chase</div>
         </div>
+
+        <div class="wrong-way" id="wrongWay" hidden>WRONG WAY</div>
+      </div>
+
+      <div id="touch" class="touch" aria-hidden="true">
+        <div class="touch-left">
+          <button type="button" class="tbtn" data-key="left" aria-label="Steer left">&#9664;</button>
+          <button type="button" class="tbtn" data-key="right" aria-label="Steer right">&#9654;</button>
+        </div>
+        <div class="touch-right">
+          <button type="button" class="tbtn tbtn-brake" data-key="brake" aria-label="Brake">BRAKE</button>
+          <button type="button" class="tbtn tbtn-gas" data-key="gas" aria-label="Accelerate">GAS</button>
+        </div>
+      </div>
+
+      <div id="countdown" class="countdown" aria-live="assertive">
+        <div class="cd-ring" id="cdRing" aria-hidden="true"></div>
+        <span class="cd-text" id="cdText"></span>
       </div>
 
       <div id="overlay" class="overlay">
-        <div class="panel" id="panel"></div>
+        <div class="panel" id="panel">
+          <p class="eyebrow">Loading</p>
+          <h1>Ridge Runner</h1>
+          <p>Building the mountain pass, the lake and the car&hellip;</p>
+        </div>
       </div>
+
+      <a
+        class="credit"
+        id="creditLink"
+        data-url="https://www.linkedin.com/in/kamitabh/"
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label="Developed by Amitabh. Opens his LinkedIn profile in a new tab."
+      >
+        <span class="credit-in" aria-hidden="true">in</span>
+        Developed by <strong>Amitabh</strong>
+      </a>
     </div>
 
-    <script src="app.js"></script>
+    <script src="vendor/three.min.js"></script>
+    <script src="vendor/postfx.min.js"></script>
+    <script src="src/util.js"></script>
+    <script src="src/path.js"></script>
+    <script src="src/terrain.js"></script>
+    <script src="src/vehicle.js"></script>
+    <script src="src/world.js"></script>
+    <script src="src/car.js"></script>
+    <script src="src/audio.js"></script>
+    <script src="src/hud.js"></script>
+    <script src="src/main.js"></script>
   </body>
 </html>
