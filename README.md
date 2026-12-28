@@ -39,20 +39,41 @@ Then open <http://localhost:3000>. Opening `index.html` straight from disk works
 
 On touch devices on-screen pads appear: steer arrows on the left, BRAKE and GAS on the right.
 
-## Graphics quality
+## Loading screen
 
-The menu has a **Graphics** switch:
+The overlay that opens the page is a real loading screen, not a splash:
+
+- A full-width progress bar with a warm gradient, a moving sheen and a **percentage counter** that eases toward the real figure every frame (frame-rate independent, rounded, tabular numerals), so the number counts up smoothly instead of jumping.
+- The bar fill is animated with a compositor-only `transform: scaleX()` transition, which keeps gliding even while the main thread is busy building geometry.
+- Real progress comes from actual work: 13 file loads (11 ground maps + the HDRI pair), then each stage of the world build (sky, lake, mountain, tarmac, road edges, forest, verge, start gate, mist) because `createWorld` is a generator (`AR.createWorldGen`) that yields `{ p, label }` after every stage, then the environment bake, the car, `renderer.compileAsync` shader warm-up and the first frame.
+- Between stages the loader yields a frame (`nextPaint()` with a 120 ms fallback so a background tab never stalls), the stage label sits next to the percentage, and driving tips rotate every few seconds.
+- There is a short minimum hold (0.9 s) so the bar does not flash past on a fast machine, then the panel swaps to the menu with a small rise-and-fade. A boot failure replaces the loader with the error message instead of hanging at a percentage.
+
+## Graphics settings
+
+**Graphics** can be switched live from the main menu and from the pause screen (Esc). The choice is saved in `rr:quality`:
 
 | Setting | What it does |
 | --- | --- |
-| **High** | Full post-processing chain (MSAA + depth target, SSAO, HDR bloom, camera motion blur, output tone map, filmic grade with god rays), both planar mirror passes (lake and wet road), all particle systems and volumetric headlight cones, pixel ratio up to 1.75, full terrain grid (380x320, about 122k vertices), about 14,000 spruce trees (1,700 of them full-detail 8-tier crowns near the road) plus shrubs, boulders and 2,100 grass tufts. |
-| **Balanced** | Post-processing off (direct render with ACES tone mapping plus a cheap CSS saturation/contrast/brightness grade), pixel ratio capped at 1.15 and a 1.4 MP budget, lighter terrain grid, about 3,600 trees. |
+| **Ultra** | Pixel ratio up to 2.0 (4.2 MP budget), 3072 shadow map, planar mirrors at 0.66 scale with the lake refreshed every frame, thicker mist, slightly stronger bloom / SSAO / motion blur, and the boot builds an extra-dense forest (about 15,400 trees, 700 bushes, 6,200 grass tufts). |
+| **High** | Full post-processing chain (MSAA + depth target, SSAO, HDR bloom, camera motion blur, output tone map, filmic grade with god rays), both planar mirrors at half res (lake every other frame), all particle systems and volumetric headlight cones, pixel ratio up to 1.75 (2.6 MP budget), 2048 shadow map, full terrain grid (380x320, about 122k vertices), about 11,500 trees (1,700 of them full-detail 8-tier crowns near the road) plus shrubs, boulders and 4,200 grass tufts. |
+| **Balanced** | Post-processing off (direct render with ACES tone mapping plus a cheap CSS saturation/contrast/brightness grade), mirrors off (reflection probes), 1536 shadow map, mist at 75%, pixel ratio capped at 1.15 and a 1.4 MP budget. |
+| **Performance** | Pixel ratio capped at 0.85 with a 0.7 MP budget, no shadows, no particles, no mirrors, no post chain, and a light terrain grid with about 3,600 trees. |
 
-Touch devices start in Balanced. The choice is saved in `rr:quality`.
+On the first visit the tier is picked from the GPU: software renderers and Intel HD/UHD integrated graphics get Balanced, dedicated GPUs (RTX / RX / Arc / Apple M / Iris Xe) and 8-core machines get Ultra, everything else starts at High; touch devices start at Balanced. Shadows, mirrors, mist, post-processing, the CSS grade and the pixel cap all switch instantly; the forest, terrain grid and mirror targets are built at boot, so the note under the buttons says they follow on the next load.
+
+### Staying smooth
+
+- **Adaptive ladder** (any live phase, not just the race): if the frame rate sits below 38 fps for over a second, level 1 drops the pixel ratio to 0.78 and halves the mirror cadence (road every 2nd frame, lake every 4th); level 2 drops to 0.62, quarters the mirrors and turns the motion blur pass off. Bloom, SSAO, grade, shadows and the scene itself stay, so the look holds. Above 54 fps for four seconds it climbs back one level at a time. Changing the Graphics setting resets the ladder.
+- **Shadow map**: refreshed once per race/countdown frame and shared by the road mirror, the lake mirror and the main view; every other frame in the menu where the car does not move, and not at all while paused.
+- **Mirrors skip small detail**: the grass cards, light flares and dust motes are hidden from the two mirror renders (they read as nothing at mirror resolution but cost draw calls).
+- **Paused** frames are not redrawn at all unless a resize or a quality change forces one; the canvas keeps the last frame.
+- **Shader warm-up** during loading (`renderer.compileAsync` with a 9 s cap) so the first race frame does not hitch on a fresh program compile.
+- **Vercel caching** in `vercel.json`: `/assets/*` a week with stale-while-revalidate, `/src` and `/vendor` a day, HTML revalidated.
 
 ## Realism stack
 
-Everything below runs in **High** (desktop) and lives in `src/fx.js`, `src/world.js` and `src/main.js`:
+Everything below runs in **High** and **Ultra** (desktop) and lives in `src/fx.js`, `src/world.js` and `src/main.js`:
 
 - **Procedural noise** - one shared GLSL value-noise / 4-octave fbm chunk (`AR.GLSL_NOISE`) drives the katabatic wind lanes on the lake, the drifting ripple distortion in the lying road water, the mist breakup and the volumetric cones, alongside the JS fbm used by the terrain and the foliage stands.
 - **Normal maps** - photographic normals on terrain (grass, forest, rock), road aggregate and the wave-spectrum water map; the stone retaining wall gets a normal map derived from its own drawn masonry (box-softened luminance, Sobel relief). The road water keeps its smoothed meniscus map, and the planar mirror is perturbed by animated procedural ripples.
@@ -92,7 +113,7 @@ Each mode stores its own record in `localStorage` (`rr:best-cruise`, `rr:best-sp
 - **Driving**: arcade bicycle-model physics - power curve up to about 218 km/h, about 2.7 s to 100 km/h, braking with nose dive, chassis roll from lateral load, grip-limited steering, tail-out handbrake slides, grass grip and drag penalty off-road.
 - **Camera**: four modes with damping, speed-based FOV kick and speed shake, kept above the terrain so it never clips into the mountain.
 - **HUD**: glass panels - mode, lap, lap clock, best lap, minimap (2D canvas with car heading), speedometer arc on canvas with ticks, gear badge and digits, wrong-way warning, a centre **lap progress bar** with sector ticks and a moving car dot, and **sector split popups**: three checkpoints per lap compare your time against the record's sector splits and flash a green negative or red positive delta (the splits are saved with the record and printed on the results panel).
-- **Menu and results**: wordmark title, mode cards, per-mode record cards, a **Graphics** toggle (High / Balanced), an animated countdown ring around 3-2-1-GO, and a results panel with a record badge, improvement over your previous record, lap splits, sector times and top speed.
+- **Menu and results**: wordmark title, mode cards, per-mode record cards, a **Graphics** selector (Ultra / High / Balanced / Performance, also on the pause screen), an animated countdown ring around 3-2-1-GO, and a results panel with a record badge, improvement over your previous record, lap splits, sector times and top speed.
 - **Adaptive resolution**: during a race, if the frame rate stays under 40 fps for over a second the pixel ratio steps down (to 62 % of full) instead of stuttering.
 - **Audio**: fully synthesised with WebAudio - two-oscillator engine that follows speed and throttle, wind and tyre noise layers, skid noise, countdown beeps, lap and finish chimes. Unlocks on the first key press or tap.
 - **States**: loading, menu (cinematic orbit behind the menu), countdown 3-2-1-GO, race, pause (Esc, or automatically when the tab is hidden), results with lap splits, top speed and record.

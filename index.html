@@ -73,11 +73,19 @@
         <span class="cd-text" id="cdText"></span>
       </div>
 
-      <div id="overlay" class="overlay">
-        <div class="panel" id="panel">
-          <p class="eyebrow">Loading</p>
-          <h1>Ridge Runner</h1>
-          <p>Building the mountain pass, the lake and the car&hellip;</p>
+      <div id="overlay" class="overlay is-loading">
+        <div class="panel loader" id="panel">
+          <p class="eyebrow" id="loadStage">Loading</p>
+          <h1 class="wordmark"><span class="w1">Ridge</span> <span class="w2">Runner</span></h1>
+          <p class="load-sub">After-rain dusk on a lakeside pass</p>
+          <div class="load-bar" id="loadBar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Loading progress">
+            <span class="load-fill" id="loadFill"></span>
+          </div>
+          <div class="load-meta">
+            <span class="load-step" id="loadStep">Waking the renderer</span>
+            <b class="load-pct" id="loadPct">0%</b>
+          </div>
+          <p class="load-tip" id="loadTip">Cold tyres, damp tarmac: steer before the apex, not at it.</p>
         </div>
       </div>
 
