@@ -1,0 +1,24 @@
+{
+  "name": "ridge-runner",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Ridge Runner - a 3D lakeside mountain pass driving game built with Three.js. Static site, no build step, Three.js is vendored.",
+  "keywords": [
+    "game",
+    "threejs",
+    "webgl",
+    "driving",
+    "racing",
+    "time-attack",
+    "mountain-pass"
+  ],
+  "license": "MIT",
+  "scripts": {
+    "dev": "python3 -m http.server 3000",
+    "serve": "npx --yes serve -l 3000 .",
+    "check": "node --check src/util.js && node --check src/path.js && node --check src/terrain.js && node --check src/vehicle.js && node --check src/world.js && node --check src/car.js && node --check src/audio.js && node --check src/hud.js && node --check src/bloom.js && node --check src/main.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
