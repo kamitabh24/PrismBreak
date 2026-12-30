@@ -43,6 +43,7 @@ const GradeShader = {
     uLensMist:       { value: 0.0 },       // subtle moisture haze near waterfall / misty creek
     uRainGlass:      { value: 0.0 },       // sliding raindrops on GoPro lens
     uGradeQuality:   { value: 1.0 },       // 0 = fast low/mobile tier, 1 = full cinema pipeline
+    uHdrPop:         { value: 0.28 },      // true HDR local contrast & luminous highlight brilliance
     uVignette:       { value: 0.30 },
     uGrain:          { value: 0.028 },
     uSharpen:        { value: 0.32 },
@@ -86,6 +87,7 @@ const GradeShader = {
     uniform float uLensMist;
     uniform float uRainGlass;
     uniform float uGradeQuality;
+    uniform float uHdrPop;
     uniform float uVignette;
     uniform float uGrain;
     uniform float uSharpen;
@@ -192,6 +194,17 @@ const GradeShader = {
         );
         float hp = dot(hdr - blur, LUMA);
         hdr += hp * uSharpen;
+        if (uHdrPop > 0.001 && uGradeQuality > 0.5) {
+          vec2 bPx = 6.5 / uResolution;
+          vec3 wideBlur = 0.25 * (
+            texture2D(tDiffuse, clamp(duv + vec2(bPx.x, bPx.y), 0.002, 0.998)).rgb +
+            texture2D(tDiffuse, clamp(duv + vec2(-bPx.x, bPx.y), 0.002, 0.998)).rgb +
+            texture2D(tDiffuse, clamp(duv + vec2(bPx.x, -bPx.y), 0.002, 0.998)).rgb +
+            texture2D(tDiffuse, clamp(duv + vec2(-bPx.x, -bPx.y), 0.002, 0.998)).rgb
+          );
+          float localDiff = dot(hdr - wideBlur, LUMA);
+          hdr += hdr * clamp(localDiff * uHdrPop * 1.15, -0.22, 0.32);
+        }
         hdr = max(hdr, vec3(0.0));
       }
 

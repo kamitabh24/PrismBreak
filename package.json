@@ -1,8 +1,8 @@
 {
   "name": "apex-descent",
-  "version": "16.0.0",
+  "version": "17.0.0",
   "private": true,
-  "description": "APEX DESCENT v16 (PC + MOBILE CROSS-PLATFORM EDITION) - unified 4-biome GoPro-POV downhill MTB game built for Desktop PC (WASD/Arrows + Mouse + full broadcast HUD), Mobile/Tablet (multi-touch pro controller + swipe/flick + portrait/landscape HUD), and Gamepads (Xbox/PS/Bluetooth) in one single build.",
+  "description": "APEX DESCENT v17 HDR & TRICKS EDITION - ultra-realistic 4-biome GoPro-POV downhill MTB game (PC + Mobile + Controller) with downward trail-aimed LED headlight, true coaxial Fox 40 spring-damper suspension + arch brace, 5 MTB tricks (Barspin, Tabletop, X-Up, Moto Whip, Manual) + combo multiplier, true 3D distant alpine mountain terrain, HDR sky sun corona, forest volumetric god-ray shafts & restored 1024px normal maps.",
   "type": "module",
   "scripts": {
     "dev": "node scripts/serve.mjs",

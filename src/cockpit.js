@@ -282,6 +282,25 @@ function makeArmoredGloveTexture(size = 256) {
   return t;
 }
 
+
+// Soft axial + radial volumetric mist beam texture so headlight scatter has zero sharp cone edges
+function makeHeadlightBeamTexture(size = 128) {
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const g = c.getContext('2d');
+  const grd = g.createLinearGradient(0, 0, 0, size);
+  grd.addColorStop(0.00, 'rgba(225,242,255,0.0)');
+  grd.addColorStop(0.18, 'rgba(225,242,255,0.22)');
+  grd.addColorStop(0.65, 'rgba(235,246,255,0.52)');
+  grd.addColorStop(0.92, 'rgba(255,255,255,0.68)');
+  grd.addColorStop(1.00, 'rgba(255,255,255,0.0)');
+  g.fillStyle = grd;
+  g.fillRect(0, 0, size, size);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
 function cloneTex(tex, rx, ry) {
   const t = tex.clone();
   t.repeat.set(rx, ry);
@@ -388,6 +407,9 @@ export class GoProCockpit {
     this._gpsTimer = 0;
     this._gpsLastKey = '';
     this.oRingPeak = 0;
+    this.forkPos = 0;
+    this.forkVel = 0;
+    this.prevDipImp = 0;
     this.cameraMode = 'chest'; // 'chest' | 'helmet'
     this.camModeBlend = 0;
     this.smoothApex = 0;
@@ -624,14 +646,16 @@ export class GoProCockpit {
     gpsLed.rotation.x = 0.22;
     steerGroup.add(gpsLed);
 
-    // Compact Sleek Cylindrical CNC LED Trail Headlamp tucked low beside the stem
+    // Compact Sleek Cylindrical CNC LED Trail Headlamp pitched DOWN onto the trail ahead!
+    // Cancels the +24° head-tube rake (PI/2 - headRad) and adds -8.5° downward trail aim!
     const lampGrp = new THREE.Group();
-    lampGrp.position.set(0.054, BAR_Y + 0.014, -0.018);
+    lampGrp.position.set(0.056, BAR_Y + 0.015, -0.018);
+    lampGrp.rotation.x = -(Math.PI / 2 - headRad) - 0.148;
     steerGroup.add(lampGrp);
 
-    const lampMount = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.010, 14), M.alloyDark);
+    const lampMount = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.010, 14), M.alloyDark);
     lampMount.rotation.z = Math.PI / 2;
-    lampMount.position.set(0, -0.014, 0.016);
+    lampMount.position.set(0, -0.014, 0.012);
     lampGrp.add(lampMount);
 
     const lampBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.0115, 0.0105, 0.042, 16), M.alloyDark);
@@ -653,12 +677,14 @@ export class GoProCockpit {
     lens.position.set(0, 0, -0.022);
     lampGrp.add(lens);
 
-    // Subtle volumetric additive light beam cone ahead of lens (visible in misty forest & dark tunnel!)
-    const beamGeo = new THREE.ConeGeometry(0.95, 5.2, 18, 1, true);
+    // Soft feathered volumetric headlight haze aimed straight down onto the trail!
+    const beamTex = makeHeadlightBeamTexture(128);
+    const beamGeo = new THREE.ConeGeometry(0.72, 4.4, 20, 1, true);
     beamGeo.rotateX(Math.PI / 2);
-    beamGeo.translate(0, 0, -2.65);
+    beamGeo.translate(0, 0, -2.24);
     this.headlightConeMat = new THREE.MeshBasicMaterial({
-      color: 0xe6f2ff,
+      map: beamTex,
+      color: 0xeaf4ff,
       transparent: true,
       opacity: 0.0,
       depthWrite: false,
@@ -668,11 +694,11 @@ export class GoProCockpit {
     this.headlightCone = new THREE.Mesh(beamGeo, this.headlightConeMat);
     lampGrp.add(this.headlightCone);
 
-    // Real dynamic SpotLight illuminating dark forest roots, trees & tunnel walls as you steer!
-    this.headlight = new THREE.SpotLight(0xf6f9ff, 0, 72, Math.PI * 0.27, 0.58, 1.35);
+    // Real dynamic Trail SpotLight aimed down onto the road 10-25 m ahead!
+    this.headlight = new THREE.SpotLight(0xf6f9ff, 0, 95, Math.PI * 0.34, 0.72, 1.25);
     this.headlight.position.set(0, 0, -0.04);
     const hlTarget = new THREE.Object3D();
-    hlTarget.position.set(0, -1.65, -24.0);
+    hlTarget.position.set(0, -0.65, -22.0);
     lampGrp.add(hlTarget);
     this.headlight.target = hlTarget;
     lampGrp.add(this.headlight);
@@ -794,28 +820,26 @@ export class GoProCockpit {
     upperCrown.position.set(0, -0.010, -0.008);
     steerGroup.add(upperCrown);
 
+    // 100% Coaxial Fox-40 Dual-Crown Stanchions & Clamps (exact Z = -0.012 alignment!)
+    const STANCHION_Z = -0.012;
     for (const sx of [-1, 1]) {
       const upClamp = new THREE.Mesh(new THREE.CylinderGeometry(0.0225, 0.0225, 0.018, 18), M.alloyDark);
-      upClamp.position.set(sx * 0.058, -0.010, -0.010);
+      upClamp.position.set(sx * 0.058, -0.010, STANCHION_Z);
       steerGroup.add(upClamp);
       const loClamp = new THREE.Mesh(new THREE.CylinderGeometry(0.023, 0.023, 0.028, 18), M.forkDark);
-      loClamp.position.set(sx * 0.058, -0.138, -0.010);
+      loClamp.position.set(sx * 0.058, -0.138, STANCHION_Z);
       steerGroup.add(loClamp);
 
-      const stanchion = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.36, 20), M.chrome);
-      stanchion.position.set(sx * 0.058, -0.195, -0.010);
+      const stanchion = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.42, 20), M.chrome);
+      stanchion.position.set(sx * 0.058, -0.215, STANCHION_Z);
       steerGroup.add(stanchion);
 
       const capRing = new THREE.Mesh(new THREE.CylinderGeometry(0.0195, 0.0195, 0.009, 18), M.alloyDark);
-      capRing.position.set(sx * 0.058, 0.003, -0.010);
+      capRing.position.set(sx * 0.058, 0.003, STANCHION_Z);
       steerGroup.add(capRing);
       const dial = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.012, 0.008, 14), sx > 0 ? M.blueAno : M.forkDark);
-      dial.position.set(sx * 0.058, 0.010, -0.010);
+      dial.position.set(sx * 0.058, 0.010, STANCHION_Z);
       steerGroup.add(dial);
-
-      const seal = new THREE.Mesh(new THREE.CylinderGeometry(0.0205, 0.0205, 0.013, 18), M.gloveRub);
-      seal.position.set(sx * 0.058, -0.358, -0.010);
-      steerGroup.add(seal);
     }
 
     for (let si = 0; si < 2; si++) {
@@ -824,12 +848,11 @@ export class GoProCockpit {
       steerGroup.add(spRing);
     }
 
-    this.forkORing = new THREE.Mesh(new THREE.TorusGeometry(0.0188, 0.0022, 8, 18), M.orangeAno);
+    this.forkORing = new THREE.Mesh(new THREE.TorusGeometry(0.0186, 0.0020, 8, 18), M.orangeAno);
     this.forkORing.rotation.x = Math.PI / 2;
-    this.forkORing.position.set(0.058, -0.335, -0.010);
+    this.forkORing.position.set(0.058, -0.320, STANCHION_Z);
     steerGroup.add(this.forkORing);
 
-    // Cleanly routed hydraulic brake hoses anchored directly inside master cylinders -> headtube!
     const cableCurves = [
       new THREE.CatmullRomCurve3([
         new THREE.Vector3(-0.242, 0.080, 0.018),
@@ -850,28 +873,44 @@ export class GoProCockpit {
       steerGroup.add(new THREE.Mesh(new THREE.TubeGeometry(cv, 20, 0.0026, 6, false), M.cable));
     }
 
+    // Telescopic Lower Fork Assembly (dust wiper seals + Fox Arch Brace + lowers + mudguard + wheel!)
     const forkTravel = new THREE.Group();
     steerGroup.add(forkTravel);
     this.forkTravel = forkTravel;
 
-    // Carbon DH front mudguard / fender curved tightly above the knobby 29" front tire
-    const fenderGeo = new THREE.CylinderGeometry(0.395, 0.395, 0.078, 18, 1, true, -0.58, 1.12);
+    for (const sx of [-1, 1]) {
+      const seal = new THREE.Mesh(new THREE.CylinderGeometry(0.0228, 0.0238, 0.014, 18), M.gloveRub);
+      seal.position.set(sx * 0.058, -0.335, STANCHION_Z);
+      forkTravel.add(seal);
+
+      const lower = new THREE.Mesh(new THREE.CylinderGeometry(0.0242, 0.0220, 0.205, 18), M.forkDark);
+      lower.position.set(sx * 0.058, -0.440, STANCHION_Z);
+      forkTravel.add(lower);
+
+      const axleBoss = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.019, 0.022, 14), M.alloyDark);
+      axleBoss.rotation.z = Math.PI / 2;
+      axleBoss.position.set(sx * 0.058, -0.530, -0.030);
+      forkTravel.add(axleBoss);
+    }
+
+    // Sculpted Fox-style tubular Fork Arch Brace connecting left & right lowers over the front tire
+    const archCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-0.058, -0.348, STANCHION_Z),
+      new THREE.Vector3(-0.044, -0.332, -0.058),
+      new THREE.Vector3( 0.000, -0.324, -0.072),
+      new THREE.Vector3( 0.044, -0.332, -0.058),
+      new THREE.Vector3( 0.058, -0.348, STANCHION_Z),
+    ]);
+    forkTravel.add(new THREE.Mesh(new THREE.TubeGeometry(archCurve, 16, 0.0095, 8, false), M.forkDark));
+
+    // Sleek low-profile carbon DH fork mudguard tucked cleanly under the fork arch
+    const fenderGeo = new THREE.CylinderGeometry(0.382, 0.382, 0.064, 14, 1, true, -0.28, 0.54);
     fenderGeo.rotateZ(Math.PI / 2);
     const fenderMat = M.carbon.clone();
     fenderMat.side = THREE.DoubleSide;
     const fender = new THREE.Mesh(fenderGeo, fenderMat);
     fender.position.set(0, -0.530, -0.030);
     forkTravel.add(fender);
-
-    for (const sx of [-1, 1]) {
-      const lower = new THREE.Mesh(new THREE.CylinderGeometry(0.0235, 0.0225, 0.20, 18), M.forkDark);
-      lower.position.set(sx * 0.058, -0.435, -0.016);
-      forkTravel.add(lower);
-      const axleBoss = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.019, 0.022, 14), M.alloyDark);
-      axleBoss.rotation.z = Math.PI / 2;
-      axleBoss.position.set(sx * 0.058, -0.530, -0.030);
-      forkTravel.add(axleBoss);
-    }
     const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.160, 12), M.alloy);
     axle.rotation.z = Math.PI / 2;
     axle.position.set(0, -0.530, -0.030);
@@ -1233,25 +1272,35 @@ export class GoProCockpit {
     this.smoothRoll = THREE.MathUtils.lerp(this.smoothRoll, targetRoll, Math.min(1, dt * 7.5));
     this.camera.rotateZ(-this.smoothRoll);
 
-    // ---- 4. handlebar steering angle (physically accurate right-handed rotation!) ---
+    // ---- 4. handlebar steering angle + 3D Air Tricks (Barspin, X-Up, Whip!) ---
     const steerIn = grounded ? physics.steer : physics.steer * 0.55;
     const maxSteer = THREE.MathUtils.lerp(0.46, 0.16, speedRatio);
     const counter = physics.lean * 0.045 * speedRatio;
     const wobble = grounded ? Math.sin(time * 27.0) * 0.011 * biome.chatter * speedRatio : 0;
     const airWhip = physics.airWhip || 0;
+    const barspinAngle = physics.barspinAngle || 0;
+    const tabletop = physics.tabletop || 0;
+    const xup = physics.xup || 0;
+    const manual = physics.manual || 0;
+
     const targetSteerAngle = -(steerIn * maxSteer) + counter + wobble - (grounded ? 0 : airWhip * 0.52);
     this.steerAngle = THREE.MathUtils.damp(this.steerAngle, targetSteerAngle, 14.0, dt);
-    this.steerGroup.rotation.y = this.steerAngle;
+    this.steerGroup.rotation.y = this.steerAngle + barspinAngle + xup * 2.55;
 
-    // ---- 5. suspension state: landing compression + spring-back ------------
+    // ---- 5. TRUE Fox Grip2 Spring-Damper Suspension Solver -----------------
+    this.brakeSmooth = THREE.MathUtils.damp(this.brakeSmooth, physics.braking ? 1 : 0, 14.0, dt);
     const dip = physics.landingDip;
+    const dipDelta = Math.max(0, dip - this.prevDipImp);
+    this.prevDipImp = dip;
     if (dip > this.prevLandingDip + 0.02) this.landKick = Math.min(1, dip);
     this.prevLandingDip = Math.max(this.prevLandingDip - dt * 2.4, dip);
     this.landKick = Math.max(0, this.landKick - dt * 2.2);
 
-    // spring for the nose pitch (hop take-off kick + landing settle)
-    if (this.prevGrounded && !grounded) this.pitchSpringV -= 1.6;        // pop: nose up
-    if (!this.prevGrounded && grounded) this.pitchSpringV += 2.6 * Math.min(1, dip + 0.25);
+    if (this.prevGrounded && !grounded) this.pitchSpringV -= 1.6;
+    if (!this.prevGrounded && grounded) {
+      this.pitchSpringV += 2.6 * Math.min(1, dip + 0.25);
+      this.forkVel += 4.2 * Math.min(1, dip + 0.22);
+    }
     this.prevGrounded = grounded;
 
     const k = 70, c = 9;
@@ -1259,11 +1308,19 @@ export class GoProCockpit {
     this.pitchSpring += this.pitchSpringV * dt;
     this.pitchSpring = THREE.MathUtils.clamp(this.pitchSpring, -0.16, 0.16);
 
-    // ---- 6. chassis motion in camera space ---------------------------------
+    const bumpTarget = grounded
+      ? (0.08 + this.brakeSmooth * 0.26 + dip * 0.55 + Math.max(0, Math.sin(time * 24.0) * 0.5 + 0.5) * biome.chatter * speedRatio * 0.22)
+      : -0.16;
+    if (dipDelta > 0.03) this.forkVel += dipDelta * 5.0;
+    const fk = 135, fc = 18;
+    this.forkVel += (fk * (bumpTarget - this.forkPos) - fc * this.forkVel) * dt;
+    this.forkPos = THREE.MathUtils.clamp(this.forkPos + this.forkVel * dt, -0.18, 1.0);
+
+    // ---- 6. chassis motion in camera space (+ Tabletop & Manual tricks!) ----
     const tuck = physics.tucking ? 1 : 0;
     this.tuck = THREE.MathUtils.damp(this.tuck || 0, tuck, 8.0, dt);
 
-    const pedalEffort = (grounded && physics.tucking) ? THREE.MathUtils.clamp(1.15 - speedRatio * 0.85, 0.18, 1.0) : 0;
+    const pedalEffort = (grounded && physics.tucking && manual < 0.2) ? THREE.MathUtils.clamp(1.15 - speedRatio * 0.85, 0.18, 1.0) : 0;
     this.pedalPhase = (this.pedalPhase || 0) + dt * (6.2 + speedRatio * 4.5) * (pedalEffort > 0 ? 1 : 0.2);
     const pedalRock = Math.sin(this.pedalPhase) * 0.042 * pedalEffort;
     const pedalBob  = Math.abs(Math.sin(this.pedalPhase)) * 0.010 * pedalEffort;
@@ -1271,32 +1328,31 @@ export class GoProCockpit {
     const airDrop = grounded ? 0 : Math.min(0.115, physics.height * 0.052 + Math.max(0, physics.vY) * 0.008);
     const chassis = this.chassis;
     chassis.position.set(
-      physics.lean * 0.024 + vibX * 0.35 + this.steerAngle * 0.028 + pedalRock * 0.32,
-      -vibY * 0.55 - dip * 0.055 - this.tuck * 0.018 - airDrop - this.landKick * 0.012 - pedalBob,
-      0.020 + this.tuck * 0.028 - this.landKick * 0.010
+      physics.lean * 0.024 + vibX * 0.35 + this.steerAngle * 0.028 + pedalRock * 0.32 - tabletop * 0.095,
+      -vibY * 0.55 - dip * 0.050 - this.tuck * 0.018 - airDrop - this.landKick * 0.012 - pedalBob + tabletop * 0.065 + manual * 0.048,
+      0.020 + this.tuck * 0.028 - this.landKick * 0.010 + manual * 0.045
     );
     chassis.rotation.set(
       Math.abs(this.steerAngle) * 0.04
       + this.pitchSpring * 0.85
       + airPitch * 0.9
+      + manual * 0.26
       + (grounded ? 0 : THREE.MathUtils.clamp(physics.vY * 0.010, -0.10, 0.10))
-      - dip * 0.032
+      - dip * 0.030
       - this.tuck * 0.026,
-      this.steerAngle * 0.08 - airWhip * 0.26,
-      -physics.lean * 0.18 + this.steerAngle * 0.08 + airWhip * 0.38 + pedalRock
+      this.steerAngle * 0.08 - airWhip * 0.26 + tabletop * 0.22,
+      -physics.lean * 0.18 + this.steerAngle * 0.08 + airWhip * 0.38 + pedalRock + tabletop * 0.92
     );
 
-    // fork travel (suspension compresses up into the frame)
-    const comp = Math.min(1, dip * 0.9 + this.landKick * 0.35 + (physics.braking ? 0.18 : 0));
-    this.forkTravel.position.y = comp * 0.052;
+    // Telescopic lower fork travel (0.062 m max visible stroke, zero seal/crown clipping!)
+    const travelM = this.forkPos * 0.062;
+    this.forkTravel.position.y = travelM;
     if (this.forkORing) {
-      // O-ring gets pushed up by stanchion travel on big hits and slowly settles back down
-      this.oRingPeak = Math.max(comp, this.oRingPeak - dt * 0.22);
-      this.forkORing.position.y = -0.340 + this.oRingPeak * 0.068;
+      this.oRingPeak = Math.max(Math.max(0, this.forkPos), this.oRingPeak - dt * 0.18);
+      this.forkORing.position.y = -0.324 + this.oRingPeak * 0.064;
     }
 
     // ---- 7. brake levers + wheel spin --------------------------------------
-    this.brakeSmooth = THREE.MathUtils.damp(this.brakeSmooth, physics.braking ? 1 : 0, 16.0, dt);
     const squeeze = this.brakeSmooth;
     this.levers[0].rotation.y = -squeeze * 0.22;
     this.levers[1].rotation.y = -squeeze * 0.22;   // built mirrored by hand-local frame
@@ -1347,6 +1403,10 @@ export class GoProCockpit {
       // wrist position in chassis space
       anchor.getWorldPosition(_v5);
       const W = this.chassis.worldToLocal(_v6.copy(_v5));
+      if (barspinAngle > 0.08 && barspinAngle < Math.PI * 2 - 0.08) {
+        const spinLift = Math.sin((barspinAngle / (Math.PI * 2)) * Math.PI);
+        W.set(arm.side * 0.31, -0.14 + spinLift * 0.06, -0.44 + spinLift * 0.10);
+      }
       _pole.set(arm.side * 0.55, -0.80, 0.28);
       const target = solveTwoBone(S, W, this.armL1, this.armL2, _pole, arm.elbowPos, _v7);
 
@@ -1364,10 +1424,10 @@ export class GoProCockpit {
     this.headlightLevel = THREE.MathUtils.damp(this.headlightLevel, targetLamp, 7.0, dt);
     this.headlightOn = this.headlightLevel > 0.25;
     if (this.headlight) {
-      // Strong crisp beam in dark tunnel & moody misty pine forest!
-      this.headlight.intensity = this.headlightLevel * (biome.id === 2 ? 58.0 : 48.0);
-      this.headlightLensMat.emissiveIntensity = this.headlightLevel * 3.2;
-      this.headlightConeMat.opacity = this.headlightLevel * (biome.id === 3 ? 0.075 : (biome.id === 2 ? 0.055 : 0.02));
+      const beamPow = biome.id === 2 ? 78.0 : (biome.id === 3 ? 64.0 : 48.0);
+      this.headlight.intensity = this.headlightLevel * beamPow;
+      this.headlightLensMat.emissiveIntensity = this.headlightLevel * 3.4;
+      this.headlightConeMat.opacity = this.headlightLevel * (biome.id === 3 ? 0.085 : (biome.id === 2 ? 0.065 : 0.028));
     }
   }
 }

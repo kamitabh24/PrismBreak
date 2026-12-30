@@ -351,3 +351,12 @@ Measured against the v5 captures at the same frames (1280 x 720, high tier): mea
 1. **True Single-Build PC + Mobile Support (`src/main.js`, `src/touch.js`, `index.html`):** One deployment serves both Desktop PC and Mobile/Tablet seamlessly. Added a live **CONTROLS (`AUTO` / `PC` / `MOBILE`)** selector in both the Start Screen and Pause Menu (`localStorage` persisted), plus bidirectional auto-switching on hybrid touchscreen laptops (tapping the screen activates touch controls; pressing `W/A/S/D` or Arrow keys smoothly restores the full PC HUD with zero stuck touch overlay).
 2. **Cross-Platform Gamepad Support (`src/main.js`):** Added zero-GC W3C `navigator.getGamepads()` polling supporting Xbox, PlayStation, and Bluetooth controllers on both PC and Mobile (Left Stick/D-Pad steer & whip, RT/A pedal, LT/B brake, X/LB/RB boost, Y/A hop, Start pause).
 3. **Desktop PC HUD Spacing Polish (`index.html`):** Streamlined the bottom-left desktop keycap hint bar to the 8 core keys so it stays crisp and clear even on compact `1024px–1280px` laptop screens without approaching the radial speedometer.
+
+---
+
+## What the v17 (HDR & TRICKS) pass fixed & upgraded
+
+1. **Flashlight Aim 100% Fixed (`src/cockpit.js`):** Cancelled the `+24°` backward head-tube rake on `lampGrp` (`rotation.x = -(Math.PI/2 - headRad) - 0.148`) so the CNC headlamp, feathered volumetric mist cone, and 2000-lumen `SpotLight` aim cleanly downward onto the trail 10–25 m ahead. Added `HEADLIGHT: AUTO | ON | OFF` in the Pause menu.
+2. **Fox 40 Dual-Crown Suspension Rebuild (`src/cockpit.js`):** Aligned upper/lower clamps, Kashima stanchions, wiper seals, O-ring, and lower sliders coaxially at `z = -0.012`; moved wiper seals onto `forkTravel` with a sculpted tubular Fork Arch Brace and low-profile non-clipping carbon mudguard; replaced instant-snap fork travel with a true 2nd-order spring-damper solver (`k = 135, c = 18`).
+3. **5-Trick MTB System + Multi-Trick Combos (`src/physics.js`, `src/cockpit.js`, `src/main.js`, `src/touch.js`):** 360° Barspin, Tabletop, 180° X-Up, Moto Whip, and Ground Wheelie/Manual across PC, Mobile, and Controller.
+4. **True HDR Ultrarealistic Landscape (`assets/`, `src/world.js`, `src/grade.js`, `src/main.js`):** True 3D sculpted distant alpine mountain terrain bowl (`createDistantAlpineTerrain`), 2048×1024 HDR Sky Shader with luminous sun corona, full 1493×640 HDR mountain backdrop, restored 1024px hero normal maps, forest volumetric God-Ray sunbeams, and dual-scale HDR local contrast (`uHdrPop`).

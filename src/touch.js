@@ -203,5 +203,6 @@ export class TouchControls {
     game.input.brake = keys.brake || h.brake;
     game.input.forward = keys.forward || h.tuck;
     game.input.boost = keys.boost || h.boost;
+    game.input.trick = keys.trick || (!game.physics.grounded && h.tuck);
   }
 }

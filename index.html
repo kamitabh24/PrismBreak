@@ -11,7 +11,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>APEX DESCENT — 4-Biome Downhill MTB</title>
   <link rel="manifest" href="manifest.webmanifest" />
-  <link rel="stylesheet" href="styles.css?v=16" />
+  <link rel="stylesheet" href="styles.css?v=17" />
   <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
   <script type="importmap">
   {
@@ -150,7 +150,8 @@
       <span><kbd>W</kbd> Pedal</span>
       <span><kbd>A</kbd><kbd>D</kbd> Steer</span>
       <span><kbd>S</kbd> Brake</span>
-      <span><kbd>SPACE</kbd> Hop</span>
+      <span><kbd>SPACE</kbd> Hop/Barspin</span>
+      <span><kbd>E</kbd> X-Up/Manual</span>
       <span><kbd>SHIFT</kbd> Boost</span>
       <span><kbd>T</kbd> Rain</span>
       <span><kbd>C</kbd> Cam</span>
@@ -306,8 +307,9 @@
           <div><kbd>W</kbd> / <kbd>&uarr;</kbd> <span>Pedal &amp; Tuck</span></div>
           <div><kbd>A</kbd> / <kbd>D</kbd> <span>Carve &amp; Air Whip</span></div>
           <div><kbd>S</kbd> / <kbd>&darr;</kbd> <span>Hydraulic Brake</span></div>
-          <div><kbd>SPACE</kbd> <span>Bunny Hop / Pop</span></div>
-          <div><kbd>SHIFT</kbd> <span>Sprint Burst</span></div>
+          <div><kbd>SPACE</kbd> <span>Hop / Air Barspin</span></div>
+          <div><kbd>SHIFT</kbd> <span>Boost / Air Tabletop</span></div>
+          <div><kbd>E</kbd> <span>Air X-Up / Manual</span></div>
           <div><kbd>T</kbd> / <kbd>Q</kbd> <span>Rain / Quality</span></div>
           <div><kbd>C</kbd> / <kbd>L</kbd> / <kbd>M</kbd> <span>Cam / Light / Mute</span></div>
           <div><kbd>1–4</kbd> <span>Jump to Biome</span></div>
@@ -316,8 +318,9 @@
           <div><kbd>&#9664; &#9654;</kbd> <span>Steer &amp; Carve</span></div>
           <div><kbd>TUCK</kbd> <span>Pedal &amp; Tuck</span></div>
           <div><kbd>BRAKE</kbd> <span>Hydraulic Brake</span></div>
-          <div><kbd>HOP</kbd> <span>Bunny Hop</span></div>
-          <div><kbd>BOOST</kbd> <span>Sprint Burst</span></div>
+          <div><kbd>HOP</kbd> <span>Hop / Air Barspin</span></div>
+          <div><kbd>BOOST</kbd> <span>Boost / Air Tabletop</span></div>
+          <div><kbd>TUCK</kbd> <span>Pedal / Air X-Up</span></div>
           <div><kbd>SWIPE</kbd> <span>Analog Steer / Flick Up</span></div>
         </div>
       </div>
@@ -391,6 +394,14 @@
           </div>
         </div>
         <div class="setting-row">
+          <span class="setting-lbl">HEADLIGHT</span>
+          <div class="seg-group" data-setting="light">
+            <button type="button" data-val="auto" class="active">AUTO</button>
+            <button type="button" data-val="on">ON</button>
+            <button type="button" data-val="off">OFF</button>
+          </div>
+        </div>
+        <div class="setting-row">
           <span class="setting-lbl">AUDIO</span>
           <div class="seg-group" data-setting="audio">
             <button type="button" data-val="on" class="active">ON</button>
@@ -416,6 +427,6 @@
     </div>
   </div>
 
-  <script type="module" src="src/main.js?v=16"></script>
+  <script type="module" src="src/main.js?v=17"></script>
 </body>
 </html>

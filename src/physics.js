@@ -31,6 +31,16 @@ export class BikePhysics {
     this.flowScore = 0;
     this.flowMult = 1;
     this.flowTimer = 0;
+    this.barspinTimer = 0;
+    this.barspinDur = 0.46;
+    this.barspinAngle = 0;
+    this.barspinCount = 0;
+    this.tabletop = 0;
+    this.maxTabletop = 0;
+    this.xup = 0;
+    this.maxXup = 0;
+    this.manual = 0;
+    this.manualTime = 0;
     this.grade = 0;         // signed slope under the bike: + descending, - climbing
     this.climbMinSpeed = 0; // signed slope conserved for the HUD climb indicator
     this.crashedTimer = 0;
@@ -56,10 +66,19 @@ export class BikePhysics {
     this.airWhip = 0;
     this.maxAirWhip = 0;
     this.closeCallCd = 0;
+    this.barspinTimer = 0;
+    this.barspinAngle = 0;
+    this.barspinCount = 0;
+    this.tabletop = 0;
+    this.maxTabletop = 0;
+    this.xup = 0;
+    this.maxXup = 0;
+    this.manual = 0;
+    this.manualTime = 0;
   }
 
   update(dt, input) {
-    const events = { landed: false, airTime: 0, newBiome: null, finished: false, bounced: false, popped: false, perfect: false, launched: false, whipStomped: false, closeCall: false };
+    const events = { landed: false, airTime: 0, newBiome: null, finished: false, bounced: false, popped: false, perfect: false, launched: false, whipStomped: false, closeCall: false, trickStarted: null, tricksStomped: null, trickPoints: 0 };
     if (this.finished) return events;
 
     const sample = this.track.sampleAtS(this.s);
@@ -161,6 +180,16 @@ export class BikePhysics {
         events.bounced = true;
         this.flowMult = 1;
         this.flowTimer = 0;
+    this.barspinTimer = 0;
+    this.barspinDur = 0.46;
+    this.barspinAngle = 0;
+    this.barspinCount = 0;
+    this.tabletop = 0;
+    this.maxTabletop = 0;
+    this.xup = 0;
+    this.maxXup = 0;
+    this.manual = 0;
+    this.manualTime = 0;
       }
     }
 
@@ -188,7 +217,7 @@ export class BikePhysics {
           events.launched = true;
           this.flowTimer = Math.max(this.flowTimer, 6.0);
           this.flowScore += 200 * this.flowMult;
-          this.maxAirWhip = 0;
+          this.maxAirWhip = 0; this.barspinCount = 0; this.maxTabletop = 0; this.maxXup = 0;
         }
       }
 
@@ -201,7 +230,7 @@ export class BikePhysics {
         this.grounded = false;
         this.airTime = 0;
         this.airPitch = 0.26;   // ollie: front wheel pops up off the bars
-        this.maxAirWhip = 0;
+        this.maxAirWhip = 0; this.barspinCount = 0; this.maxTabletop = 0; this.maxXup = 0;
         events.launched = true;
       } else if (this.grounded && kInfo.kicker && kInfo.progress > 0.86 && this.speed > 10.0) {
         // Bigger ramps pop harder (k.pop), so the canyon mega-ramp really sends it.
@@ -210,7 +239,7 @@ export class BikePhysics {
         this.grounded = false;
         this.airTime = 0;
         this.airPitch = Math.min(0.30, 0.14 + this.speed * 0.006);  // kicker lip pops the nose
-        this.maxAirWhip = 0;
+        this.maxAirWhip = 0; this.barspinCount = 0; this.maxTabletop = 0; this.maxXup = 0;
         events.launched = true;
       }
     } else {
@@ -225,6 +254,35 @@ export class BikePhysics {
       const whipTarget = steerTarget * 0.52;
       this.airWhip = THREE.MathUtils.lerp(this.airWhip, whipTarget, Math.min(1, dt * 4.5));
       if (Math.abs(this.airWhip) > this.maxAirWhip) this.maxAirWhip = Math.abs(this.airWhip);
+
+      // 360° BARSPIN: tap Space / HOP again while airborne
+      if (input.hop && this.height > 0.25 && this.barspinTimer <= 0) {
+        this.barspinTimer = this.barspinDur;
+        this.barspinCount++;
+        events.trickStarted = 'BARSPIN';
+      }
+      if (this.barspinTimer > 0) {
+        this.barspinTimer = Math.max(0, this.barspinTimer - dt);
+        const prog = 1.0 - (this.barspinTimer / this.barspinDur);
+        const eased = prog < 0.5 ? 2 * prog * prog : 1 - Math.pow(-2 * prog + 2, 2) / 2;
+        this.barspinAngle = eased * Math.PI * 2;
+      } else {
+        this.barspinAngle = 0;
+      }
+
+      // TABLETOP: hold Shift (PC) or BOOST (Mobile) while airborne
+      const ttTarget = input.boost ? 1.0 : 0.0;
+      if (ttTarget > 0.5 && this.tabletop < 0.15 && this.maxTabletop < 0.5) events.trickStarted = 'TABLETOP';
+      this.tabletop = THREE.MathUtils.lerp(this.tabletop, ttTarget, Math.min(1, dt * 7.5));
+      if (this.tabletop > this.maxTabletop) this.maxTabletop = this.tabletop;
+
+      // X-UP 180°: hold E (PC) or TUCK (Mobile) while airborne
+      const xupTarget = input.trick ? 1.0 : 0.0;
+      if (xupTarget > 0.5 && this.xup < 0.15 && this.maxXup < 0.5) events.trickStarted = 'X-UP';
+      this.xup = THREE.MathUtils.lerp(this.xup, xupTarget, Math.min(1, dt * 8.5));
+      if (this.xup > this.maxXup) this.maxXup = this.xup;
+
+      this.manual = THREE.MathUtils.lerp(this.manual, 0, Math.min(1, dt * 10));
       if (this.height <= surfaceH) {
         this.height = surfaceH;
         this.grounded = true;
@@ -243,16 +301,44 @@ export class BikePhysics {
           if (this.airTime > this.maxAirTime) this.maxAirTime = this.airTime;
           // Stomping a jump recharges the sprint a little; a clean, long air is
           // worth the most.
+          const tricks = [];
+          let baseTrickPts = 0;
+          if (this.barspinCount > 0) {
+            tricks.push(this.barspinCount > 1 ? `${this.barspinCount}x BARSPIN` : 'BARSPIN');
+            baseTrickPts += 900 * this.barspinCount;
+          }
+          if (this.maxTabletop > 0.52) {
+            tricks.push('TABLETOP');
+            baseTrickPts += 850;
+          }
+          if (this.maxXup > 0.52) {
+            tricks.push('X-UP');
+            baseTrickPts += 750;
+          }
           const whipped = this.maxAirWhip > 0.30 && this.airTime > 0.55;
-          if (whipped) events.whipStomped = true;
+          if (whipped) {
+            events.whipStomped = true;
+            tricks.push('MOTO WHIP');
+            baseTrickPts += 600;
+          }
+
           this.flowStreak = events.perfect ? this.flowStreak + 1 : 0;
-          if (events.perfect || whipped) {
+          if (tricks.length > 0) {
+            const comboBonus = tricks.length > 1 ? (1 + (tricks.length - 1) * 0.55) : 1.0;
+            this.flowMult = Math.min(5, this.flowMult + tricks.length);
+            this.flowTimer = 10.0;
+            const pts = Math.round(baseTrickPts * comboBonus * this.flowMult);
+            this.flowScore += pts;
+            events.tricksStomped = tricks;
+            events.trickPoints = pts;
+          } else if (events.perfect) {
             this.flowMult = Math.min(5, this.flowMult + 1);
             this.flowTimer = 9.0;
-            const pts = (whipped ? 750 : (this.airTime >= 1.15 ? 550 : 320)) * this.flowMult;
-            this.flowScore += pts;
+            this.flowScore += (this.airTime >= 1.15 ? 550 : 320) * this.flowMult;
           }
-          this.stamina = Math.min(1, this.stamina + 0.08 + this.airTime * (events.perfect ? 0.24 : 0.12) + (whipped ? 0.16 : 0));
+          this.stamina = Math.min(1, this.stamina + 0.08 + this.airTime * (events.perfect ? 0.24 : 0.12) + tricks.length * 0.18);
+          this.barspinTimer = 0; this.barspinAngle = 0; this.barspinCount = 0;
+          this.maxTabletop = 0; this.maxXup = 0;
           // Casing penalty: hard hits on flat / uphill ground scrub speed.
           const caseLoss = THREE.MathUtils.clamp((impact - 0.25) * 0.32, 0, 0.16) * (1.0 - clean * 0.85);
           this.speed *= (1.0 - caseLoss);
@@ -265,6 +351,22 @@ export class BikePhysics {
     if (this.grounded) {
       this.airPitch = THREE.MathUtils.lerp(this.airPitch, 0, Math.min(1, dt * 10));
       this.airWhip = THREE.MathUtils.lerp(this.airWhip, 0, Math.min(1, dt * 12));
+      this.tabletop = THREE.MathUtils.lerp(this.tabletop, 0, Math.min(1, dt * 14));
+      this.xup = THREE.MathUtils.lerp(this.xup, 0, Math.min(1, dt * 14));
+      this.barspinTimer = 0;
+      this.barspinAngle = 0;
+
+      // Ground WHEELIE / MANUAL: hold E while rolling > 20 km/h
+      const wantManual = !!input.trick && !this.braking && this.speed > 5.5;
+      this.manual = THREE.MathUtils.lerp(this.manual, wantManual ? 1.0 : 0.0, Math.min(1, dt * 6.5));
+      if (this.manual > 0.55) {
+        this.manualTime += dt;
+        this.flowTimer = Math.max(this.flowTimer, 4.0);
+        this.flowScore += dt * 165 * this.flowMult;
+        this.stamina = Math.min(1, this.stamina + dt * 0.06);
+      } else {
+        this.manualTime = 0;
+      }
     }
 
     // Decay landing dip & impact shake

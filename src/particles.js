@@ -4,7 +4,7 @@ export class TrailParticles {
   constructor(scene, loadingManager = null) {
     this.count = 160;
     const loader = new THREE.TextureLoader(loadingManager || undefined);
-    const sprite = loader.load('assets/tex/snow_dust.png?v=16');
+    const sprite = loader.load('assets/tex/snow_dust.png?v=17');
 
     const geo = new THREE.BufferGeometry();
     this.positions = new Float32Array(this.count * 3);

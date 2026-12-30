@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { hash2, fbm2D, smoothstep, kickerProfile, KICKER_HALF_W, KICKER_EDGE_W } from './track.js';
 
 function loadTex(loader, path, { srgb = true, repeatX = 1, repeatY = 1, anisotropy = 8 } = {}) {
-  const tex = loader.load(`${path}?v=16`);
+  const tex = loader.load(`${path}?v=17`);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(repeatX, repeatY);
@@ -492,6 +492,130 @@ function makeLampHaloTexture(size = 128) {
  * Atmospheric Alpine Valley Floor Texture (soft rolling snow/pine haze mottling +
  * radial distance fog fade) so the distant valley never reads as a flat white slab.
  */
+
+/**
+ * Builds a TRUE 3D sculpted distant alpine valley & surrounding mountain range bowl
+ * (polar grid r = 240 m .. 2650 m) with vertex-lit snow crests, rocky ridges, forested
+ * lower slopes, and smooth horizon mist fade — completely replacing any flat 2D valley disc!
+ */
+function createDistantAlpineTerrain(rInner = 240, rOuter = 2650, segA = 80, segR = 26) {
+  const pos = [];
+  const col = [];
+  const idx = [];
+  const sunDir = new THREE.Vector3(0.30, 0.72, -0.42).normalize();
+  const hAt = (x, z, fracR) => {
+    const a = Math.atan2(z, x);
+    const ridge1 = Math.abs(Math.sin(a * 5.0 + 0.7)) * 0.55 + Math.abs(Math.cos(a * 8.0 - 1.2)) * 0.45;
+    const ridge2 = fbm2D(x * 0.0014, z * 0.0014);
+    const ridge3 = fbm2D(x * 0.0036 + 7.1, z * 0.0036 - 4.3);
+    const detail = Math.sin(x * 0.009) * Math.cos(z * 0.009) * 0.5 + 0.5;
+    const bowlEnv = Math.sin(Math.min(1, fracR * 1.15) * Math.PI * 0.86);
+    const baseDrop = -195.0 + fracR * 115.0;
+    const peakLift = (ridge1 * 0.52 + ridge2 * 0.34 + ridge3 * 0.14) * 235.0 * bowlEnv + detail * 18.0 * bowlEnv;
+    return baseDrop + peakLift;
+  };
+
+  const cols = segA + 1;
+  const rows = segR + 1;
+  const heights = new Float32Array(rows * cols);
+
+  for (let r = 0; r < rows; r++) {
+    const fracR = r / segR;
+    const rad = rInner + Math.pow(fracR, 1.35) * (rOuter - rInner);
+    for (let a = 0; a < cols; a++) {
+      const ang = (a / segA) * Math.PI * 2;
+      const x = Math.cos(ang) * rad;
+      const z = Math.sin(ang) * rad;
+      const y = hAt(x, z, fracR);
+      heights[r * cols + a] = y;
+      pos.push(x, y, z);
+    }
+  }
+
+  for (let r = 0; r < segR; r++) {
+    for (let a = 0; a < segA; a++) {
+      const i0 = r * cols + a;
+      const i1 = i0 + 1;
+      const i2 = i0 + cols;
+      const i3 = i2 + 1;
+      idx.push(i0, i2, i1, i1, i2, i3);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  const nAttr = geo.attributes.normal;
+
+  const cSnow  = new THREE.Color(0xf2f7fc);
+  const cRock  = new THREE.Color(0x4b5563);
+  const cPine  = new THREE.Color(0x283e36);
+  const cHaze  = new THREE.Color(0xb4c6d8);
+  const tmp    = new THREE.Color();
+  const nVec   = new THREE.Vector3();
+
+  for (let r = 0; r < rows; r++) {
+    const fracR = r / segR;
+    for (let a = 0; a < cols; a++) {
+      const k = r * cols + a;
+      const y = heights[k];
+      nVec.set(nAttr.getX(k), nAttr.getY(k), nAttr.getZ(k));
+      const slope = Math.max(0, nVec.y);
+      const ndl = Math.max(0, nVec.dot(sunDir));
+
+      const snowLine = THREE.MathUtils.smoothstep(y + (slope - 0.5) * 90.0, -72.0, 26.0);
+      const rockMask = 1.0 - THREE.MathUtils.smoothstep(slope, 0.52, 0.82);
+
+      tmp.copy(cPine).lerp(cRock, Math.min(1, rockMask * 0.85 + THREE.MathUtils.smoothstep(y, -110, -35) * 0.55));
+      tmp.lerp(cSnow, snowLine * (0.90 - rockMask * 0.35));
+
+      const light = 0.42 + ndl * 0.90 + slope * 0.14;
+      tmp.multiplyScalar(light);
+      if (ndl < 0.25) {
+        tmp.r *= 0.86;
+        tmp.g *= 0.93;
+        tmp.b *= 1.10;
+      }
+
+      const hazeAmt = Math.pow(fracR, 1.45) * 0.62 + THREE.MathUtils.smoothstep(-y, 95, 210) * 0.30;
+      tmp.lerp(cHaze, Math.min(0.84, hazeAmt));
+
+      col.push(tmp.r, tmp.g, tmp.b);
+    }
+  }
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  return geo;
+}
+
+/**
+ * Soft diagonal volumetric sunbeam / god-ray shaft texture for forest canopy & canyon passes.
+ */
+function makeSunbeamTexture(w = 128, h = 256) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const g = c.getContext('2d');
+  const hGrad = g.createLinearGradient(0, 0, w, 0);
+  hGrad.addColorStop(0.0, 'rgba(255,244,218,0.0)');
+  hGrad.addColorStop(0.28, 'rgba(255,244,218,0.22)');
+  hGrad.addColorStop(0.50, 'rgba(255,248,228,0.42)');
+  hGrad.addColorStop(0.72, 'rgba(255,244,218,0.22)');
+  hGrad.addColorStop(1.0, 'rgba(255,244,218,0.0)');
+  g.fillStyle = hGrad;
+  g.fillRect(0, 0, w, h);
+  g.globalCompositeOperation = 'destination-in';
+  const vGrad = g.createLinearGradient(0, 0, 0, h);
+  vGrad.addColorStop(0.0, 'rgba(255,255,255,0.0)');
+  vGrad.addColorStop(0.18, 'rgba(255,255,255,0.90)');
+  vGrad.addColorStop(0.72, 'rgba(255,255,255,0.45)');
+  vGrad.addColorStop(1.0, 'rgba(255,255,255,0.0)');
+  g.fillStyle = vGrad;
+  g.fillRect(0, 0, w, h);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
 function makeValleyMistTexture(size = 512) {
   const c = document.createElement('canvas');
   c.width = c.height = size;
@@ -678,7 +802,7 @@ export class ApexWorld {
       }),
 
       terrainSnowCliff: new THREE.MeshStandardMaterial({
-        map: snowRockMap, normalMap: snowRockN, normalScale: new THREE.Vector2(1.38, 1.38),
+        map: snowRockMap, normalMap: snowRockN, normalScale: new THREE.Vector2(1.52, 1.52),
         roughnessMap: snowRockR, roughness: 1.0, metalness: 0.03,
         aoMap: snowRockAO, aoMapIntensity: 0.78,
       }),
@@ -687,7 +811,7 @@ export class ApexWorld {
         roughnessMap: alpineSnowR, color: 0xeaf1f8, roughness: 1.0, metalness: 0.02,
       }),
       terrainCanyon: new THREE.MeshStandardMaterial({
-        map: canyonRock, normalMap: canyonRockN, normalScale: new THREE.Vector2(1.45, 1.45),
+        map: canyonRock, normalMap: canyonRockN, normalScale: new THREE.Vector2(1.62, 1.62),
         roughnessMap: canyonRockR, color: 0xc2c4c6, roughness: 1.0, metalness: 0.04,
         aoMap: canyonRockAO, aoMapIntensity: 0.82,
       }),
@@ -760,7 +884,7 @@ export class ApexWorld {
    * the ring's lower rim so no sky is ever visible below the mountain horizon.
    */
   _buildSkyAndHorizon() {
-    const skyTex = this.loader.load('assets/sky/alpine_sky.jpg?v=16');
+    const skyTex = this.loader.load('assets/sky/alpine_sky.jpg?v=17');
     skyTex.colorSpace = THREE.SRGBColorSpace;
     skyTex.wrapS = THREE.RepeatWrapping;
     skyTex.wrapT = THREE.ClampToEdgeWrapping;
@@ -771,13 +895,58 @@ export class ApexWorld {
     this.horizonGroup.position.set(0, 0, 0);
 
     const skyGeo = new THREE.SphereGeometry(2600, 48, 24);
-    const skyMat = new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false, depthWrite: false });
-    const skyMesh = new THREE.Mesh(skyGeo, skyMat);
+    this.skyMat = new THREE.ShaderMaterial({
+      uniforms: {
+        tSky:     { value: skyTex },
+        uSunDir:  this.atmoUniforms.uAtmoSunDir,
+        uSunCol:  this.atmoUniforms.uAtmoSunCol,
+        uDim:     { value: 1.0 },
+        uRain:    { value: 0.0 },
+      },
+      side: THREE.BackSide,
+      depthWrite: false,
+      fog: false,
+      vertexShader: /* glsl */`
+        varying vec2 vUv;
+        varying vec3 vDir;
+        void main() {
+          vUv = uv;
+          vDir = normalize(position);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: /* glsl */`
+        uniform sampler2D tSky;
+        uniform vec3 uSunDir;
+        uniform vec3 uSunCol;
+        uniform float uDim;
+        uniform float uRain;
+        varying vec2 vUv;
+        varying vec3 vDir;
+        void main() {
+          vec3 s = texture2D(tSky, vUv).rgb;
+          vec3 lin = pow(max(s, vec3(0.001)), vec3(2.2));
+          float lum = dot(lin, vec3(0.2126, 0.7152, 0.0722));
+          float hiBoost = smoothstep(0.30, 0.90, lum) * 0.78 * (1.0 - uRain * 0.45);
+          lin *= (1.0 + hiBoost);
+          lin = mix(lin, lin * vec3(0.70, 0.76, 0.84), uRain * 0.50);
+
+          vec3 dir = normalize(vDir);
+          float cosA = max(dot(dir, normalize(uSunDir)), 0.0);
+          float sunHalo = pow(cosA, 14.0) * 0.52 + pow(cosA, 110.0) * 1.45 + pow(cosA, 820.0) * 3.4;
+          float aboveHorizon = smoothstep(-0.04, 0.14, dir.y);
+          lin += uSunCol * sunHalo * aboveHorizon * (1.0 - uRain * 0.65);
+
+          gl_FragColor = vec4(lin * uDim, 1.0);
+        }
+      `,
+    });
+    const skyMesh = new THREE.Mesh(skyGeo, this.skyMat);
     skyMesh.renderOrder = -10;
     this.horizonGroup.add(skyMesh);
 
     // Distant snow-capped alpine mountain range ring (mountain_backdrop.png)
-    const mtnTex = this.loader.load('assets/tex/mountain_backdrop.png?v=16');
+    const mtnTex = this.loader.load('assets/tex/mountain_backdrop.png?v=17');
     mtnTex.colorSpace = THREE.SRGBColorSpace;
     mtnTex.wrapS = THREE.RepeatWrapping;
     mtnTex.wrapT = THREE.ClampToEdgeWrapping;
@@ -833,13 +1002,17 @@ export class ApexWorld {
     innerRingMesh.frustumCulled = false;
     this.horizonGroup.add(innerRingMesh);
 
-    // Textured atmospheric valley floor disc (replaces stark flat white slab with misty alpine depth)
-    const valleyTex = makeValleyMistTexture(512);
-    const valleyGeo = new THREE.CircleGeometry(2700, 64);
-    valleyGeo.rotateX(-Math.PI / 2);
-    this.valleyMat = new THREE.MeshBasicMaterial({ map: valleyTex, color: 0xa4b4c2, fog: false, depthWrite: true, depthTest: true });
+    // TRUE 3D Sculpted Distant Alpine Valley & Mountain Range Bowl (replaces flat 2D disc!)
+    const valleyGeo = createDistantAlpineTerrain(240, 2650, 80, 26);
+    this.valleyMat = new THREE.MeshBasicMaterial({
+      vertexColors: true,
+      color: 0xffffff,
+      fog: false,
+      depthWrite: true,
+      depthTest: true,
+    });
     const valleyDisc = new THREE.Mesh(valleyGeo, this.valleyMat);
-    valleyDisc.position.y = -115;
+    valleyDisc.position.y = -22;
     valleyDisc.renderOrder = -6;
     valleyDisc.frustumCulled = false;
     this.horizonGroup.add(valleyDisc);
@@ -847,10 +1020,10 @@ export class ApexWorld {
     // Base colours (linear) the per-frame tint blends from
     this.ringBase = new THREE.Color(0xffffff);
     this.valleyBase = [
-      new THREE.Color(0xb2c2d2), // Glacier: cool misty alpine valley
-      new THREE.Color(0x6b7c76), // Canyon: pine valley in mist
+      new THREE.Color(0xe0ebf6), // Glacier: sunlit 3D alpine ridges & glacial valleys
+      new THREE.Color(0xa6b2a8), // Canyon: rich mountain gorge & pine slopes
       new THREE.Color(0x131110), // Tunnel (unseen)
-      new THREE.Color(0x4b5c51), // Forest: dark mossy valley
+      new THREE.Color(0x6e8072), // Forest: misty Pacific Northwest deep valley
     ];
 
     this.scene.add(this.horizonGroup);
@@ -2957,6 +3130,43 @@ export class ApexWorld {
     }
 
     // ------------------------------------------------------------------
+    // 9d. VOLUMETRIC GOD-RAY SUNBEAM SHAFTS (Forest Canopy!)
+    // ------------------------------------------------------------------
+    {
+      const beamTex = makeSunbeamTexture(128, 256);
+      const beamGeo = new THREE.PlaneGeometry(1, 1);
+      this.sunbeamMat = new THREE.MeshBasicMaterial({
+        map: beamTex,
+        color: 0xffeacc,
+        transparent: true,
+        opacity: 0.20,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+      });
+      const beamMats = [];
+      for (let i = Math.floor(N * 0.70); i < N - 14; i += 14) {
+        const s = this.track.samples[i];
+        const r1 = hash2(i * 3.1, 11.7);
+        const lat = (r1 - 0.5) * 9.0;
+        const p = this.track.getWorldPoint(s, lat);
+        dummy.position.set(p.x, p.y + 11.5, p.z);
+        dummy.lookAt(dummy.position.clone().sub(s.tangent));
+        dummy.rotateZ(0.28);
+        dummy.scale.set(6.5 + r1 * 4.5, 24.0, 1);
+        dummy.updateMatrix();
+        beamMats.push(dummy.matrix.clone());
+      }
+      if (beamMats.length) {
+        const sbInst = new THREE.InstancedMesh(beamGeo, this.sunbeamMat, beamMats.length);
+        beamMats.forEach((m, i) => sbInst.setMatrixAt(i, m));
+        sbInst.instanceMatrix.needsUpdate = true;
+        sbInst.renderOrder = 3;
+        this.scene.add(sbInst);
+      }
+    }
+
+    // ------------------------------------------------------------------
     // 10. GROUNDED DYNAMIC BIKE CONTACT SHADOW (drops away beneath tires on big jumps!)
     // ------------------------------------------------------------------
     {
@@ -3005,13 +3215,19 @@ export class ApexWorld {
           v.b += this.valleyBase[i].b * w[i];
         }
         const tunnelDim = 1.0 - w[2] * 0.92;
-        // Valley: 82% fog colour = far hazy floor; ring: 45% fog = misty peaks (still readable)
-        c.copy(v).lerp(fog, 0.82).multiplyScalar(tunnelDim);
+        if (this.skyMat) {
+          this.skyMat.uniforms.uDim.value = tunnelDim;
+          this.skyMat.uniforms.uRain.value = rainWetness;
+        }
+        if (this.sunbeamMat) {
+          this.sunbeamMat.opacity = 0.20 * (1.0 - rainWetness * 0.45) * (1.0 - tunnelWeight);
+        }
+        c.copy(v).lerp(fog, 0.30).multiplyScalar(tunnelDim);
         this.valleyMat.color.copy(c);
-        c.copy(this.ringBase).lerp(fog, 0.40).multiplyScalar(tunnelDim);
+        c.copy(this.ringBase).lerp(fog, 0.34).multiplyScalar(tunnelDim);
         this.ringMat.color.copy(c);
         if (this.innerRingMat) {
-          c.copy(this.ringBase).lerp(fog, 0.24).multiplyScalar(0.86 * tunnelDim);
+          c.copy(this.ringBase).lerp(fog, 0.20).multiplyScalar(0.88 * tunnelDim);
           this.innerRingMat.color.copy(c);
         }
       }

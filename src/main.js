@@ -45,12 +45,12 @@ const WEATHER_ORDER = ['auto', 'rain', 'clear'];
 const ATMOSPHERE = [
   // 0: Glacier Peak (crisp bright cold alpine overcast): glacial blue shadows, clean luminous snow
   { fogHex: 0xb4c6d6, fogDensity: 0.00145, sunInt: 1.92, hemiInt: 1.06, sunHex: 0xf4f8ff, hemiSky: 0xcbdaf0, hemiGnd: 0x6a7c8c, exposure: 1.02, bounce: 0.40,
-    env: 0.48, contrast: 1.13, filmic: 0.17, saturation: 1.04, vibrance: 0.26, temp: -0.18, tint: 0.0, lift: 0.009,
+    env: 0.56, contrast: 1.15, filmic: 0.18, saturation: 1.08, vibrance: 0.30, temp: -0.18, tint: 0.0, lift: 0.009,
     sTint: [0.002, 0.014, 0.044], mTint: [0.002, 0.003, 0.004], hTint: [0.028, 0.014, -0.003], vignette: 0.24, grain: 0.018, sharpen: 0.28, halation: 0.52, distort: 0.020,
     hiDesat: 0.28, shDens: 0.12, fShift: 0.05 },
   // 1: Canyon Highway (dramatic overcast pass): deep slate shadows against warm ochre granite
   { fogHex: 0xaab7c2, fogDensity: 0.00120, sunInt: 2.42, hemiInt: 1.12, sunHex: 0xf7f3eb, hemiSky: 0xc5d3e0, hemiGnd: 0x545d56, exposure: 1.26, bounce: 0.24,
-    env: 0.54, contrast: 1.15, filmic: 0.18, saturation: 1.06, vibrance: 0.32, temp: 0.09, tint: 0.0, lift: 0.010,
+    env: 0.62, contrast: 1.17, filmic: 0.19, saturation: 1.10, vibrance: 0.36, temp: 0.09, tint: 0.0, lift: 0.010,
     sTint: [0.000, 0.018, 0.044], mTint: [0.014, 0.008, 0.000], hTint: [0.044, 0.024, 0.000], vignette: 0.30, grain: 0.024, sharpen: 0.34, halation: 0.52, distort: 0.020,
     hiDesat: 0.24, shDens: 0.15, fShift: 0.12 },
   // 2: Mountain Tunnel (dark cool interior so discrete sodium PointLights & wet asphalt pop cleanly!):
@@ -61,7 +61,7 @@ const ATMOSPHERE = [
     hiDesat: 0.34, shDens: 0.18, fShift: 0.00 },
   // 3: Root Singletrack (misty Pacific Northwest deep pine forest): emerald shadows, warm canopy shafts
   { fogHex: 0x899990, fogDensity: 0.00660, sunInt: 2.15, hemiInt: 1.24, sunHex: 0xe2ece0, hemiSky: 0xaabca9, hemiGnd: 0x364632, exposure: 1.26, bounce: 0.12,
-    env: 0.54, contrast: 1.12, filmic: 0.16, saturation: 1.10, vibrance: 0.30, temp: -0.02, tint: 0.025, lift: 0.012,
+    env: 0.60, contrast: 1.15, filmic: 0.18, saturation: 1.14, vibrance: 0.34, temp: -0.02, tint: 0.025, lift: 0.012,
     sTint: [0.000, 0.020, 0.028], mTint: [0.006, 0.014, 0.002], hTint: [0.048, 0.034, -0.004], vignette: 0.34, grain: 0.026, sharpen: 0.36, halation: 0.56, distort: 0.022,
     hiDesat: 0.22, shDens: 0.16, fShift: 0.26 },
 ];
@@ -76,8 +76,8 @@ class ApexDescentGame {
     this.quality = detectQuality();
     document.documentElement.dataset.quality = this.quality.tier;
 
-    this.input = { forward: false, brake: false, left: false, right: false, boost: false, hop: false, steerAxis: 0 };
-    this.keys = { forward: false, brake: false, left: false, right: false, boost: false };
+    this.input = { forward: false, brake: false, left: false, right: false, boost: false, hop: false, trick: false, steerAxis: 0 };
+    this.keys = { forward: false, brake: false, left: false, right: false, boost: false, trick: false };
     this.steerAxis = 0;
     this.isLoaded = false;
     this.weatherMode = 'auto';
@@ -331,7 +331,9 @@ class ApexDescentGame {
     const hop = hopNow && !this._gpPrevHop;
     this._gpPrevHop = hopNow;
 
-    return { steer, forward, brake, boost, hop };
+    return { steer, forward, brake, boost, hop,
+      trick: btn(3),
+    };
   }
 
   _syncSettingsUI() {
@@ -357,6 +359,10 @@ class ApexDescentGame {
     const camMode = this.cockpit ? this.cockpit.cameraMode : 'chest';
     document.querySelectorAll('.seg-group[data-setting="camera"] button').forEach((b) => {
       b.classList.toggle('active', b.dataset.val === camMode);
+    });
+    const hlVal = this.cockpit ? (this.cockpit.headlightOverride === null ? 'auto' : (this.cockpit.headlightOverride ? 'on' : 'off')) : 'auto';
+    document.querySelectorAll('.seg-group[data-setting="light"] button').forEach((b) => {
+      b.classList.toggle('active', b.dataset.val === hlVal);
     });
     const cBtn = document.getElementById('btn-cam-hud');
     if (cBtn) cBtn.textContent = camMode.toUpperCase();
@@ -431,9 +437,9 @@ class ApexDescentGame {
     this.composer.addPass(this.renderPass);
     this.bloomPass = new UnrealBloomPass(
       new THREE.Vector2(64, 64),
-      0.28,  // strength
-      0.54,  // radius
-      0.96   // threshold
+      0.34,  // strength
+      0.60,  // radius
+      0.88   // threshold
     );
     this.composer.addPass(this.bloomPass);
     this.bloomPass.enabled = this.quality.bloom !== false;
@@ -522,7 +528,7 @@ class ApexDescentGame {
   _setupEnvironment() {
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     pmrem.compileEquirectangularShader();
-    const tex = new THREE.TextureLoader(this.loadingManager || undefined).load('assets/sky/alpine_sky.jpg?v=16', (t) => {
+    const tex = new THREE.TextureLoader(this.loadingManager || undefined).load('assets/sky/alpine_sky.jpg?v=17', (t) => {
       t.mapping = THREE.EquirectangularReflectionMapping;
       t.colorSpace = THREE.SRGBColorSpace;
       const envRT = pmrem.fromEquirectangular(t);
@@ -639,6 +645,9 @@ class ApexDescentGame {
       if (code === 'ShiftLeft' || code === 'ShiftRight' || key === 'shift') {
         this.keys.boost = down; return;
       }
+      if (code === 'KeyE' || key === 'e') {
+        this.keys.trick = down; return;
+      }
       if (code === 'Space' || key === ' ') {
         if (down && this.state === 'playing') this.input.hop = true;
         return;
@@ -659,6 +668,7 @@ class ApexDescentGame {
       } else if ((code === 'KeyL' || key === 'l') && this.state === 'playing') {
         const next = !this.cockpit.headlightOn;
         this.cockpit.headlightOverride = next;
+        this._syncSettingsUI();
         this.hud.showToast(next ? 'HEADLIGHT · ON' : 'HEADLIGHT · OFF', 1.1);
       } else if ((code === 'KeyR' || key === 'r') && this.state === 'playing') {
         this.physics.respawnAtCheckpoint();
@@ -715,6 +725,14 @@ class ApexDescentGame {
       btn.addEventListener('click', (e) => {
         e.currentTarget.blur();
         this.setUserMuted(btn.dataset.val === 'off', false);
+      });
+    });
+    document.querySelectorAll('.seg-group[data-setting="light"] button').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.currentTarget.blur();
+        const v = btn.dataset.val;
+        this.cockpit.headlightOverride = v === 'auto' ? null : (v === 'on');
+        this._syncSettingsUI();
       });
     });
     document.querySelectorAll('.seg-group[data-setting="camera"] button').forEach((btn) => {
@@ -1017,7 +1035,7 @@ class ApexDescentGame {
         const k = this.keys;
         this.steerAxis = (k.right ? 1 : 0) - (k.left ? 1 : 0);
         this.input.left = k.left; this.input.right = k.right;
-        this.input.brake = k.brake; this.input.forward = k.forward; this.input.boost = k.boost;
+        this.input.brake = k.brake; this.input.forward = k.forward; this.input.boost = k.boost; this.input.trick = k.trick;
       }
       const gp = this._readGamepad();
       if (gp) {
@@ -1027,6 +1045,7 @@ class ApexDescentGame {
         this.input.forward = this.input.forward || gp.forward;
         this.input.brake = this.input.brake || gp.brake;
         this.input.boost = this.input.boost || gp.boost;
+        this.input.trick = this.input.trick || gp.trick;
         if (gp.hop) this.input.hop = true;
       }
       this.input.steerAxis = this.steerAxis;
@@ -1041,12 +1060,16 @@ class ApexDescentGame {
         this.audio.playLaunchPop(ev.popped ? 0.85 : 0.7);
         if (ev.popped) this.hud.showToast('CREST LAUNCH!', 1.0);
       }
+      if (ev.trickStarted) {
+        this.audio.playWhoosh(940);
+        this.hud.showToast(`AIR TRICK · ${ev.trickStarted}!`, 0.9);
+      }
       if (ev.bounced) {
         this.audio.playBounce();
       }
       if (ev.closeCall) {
         this.audio.playWhoosh(760);
-        this.hud.showToast('CLOSE CALL  ·  FLOW +', 1.2);
+        this.hud.showToast('CLOSE CALL · FLOW +', 1.2);
       }
       if (ev.landed) {
         this.audio.playLandingThud(this.physics.landingDip);
@@ -1055,9 +1078,10 @@ class ApexDescentGame {
           this.track.getBiomeAt(this.physics.s / this.track.totalLength).id,
           this.physics.landingDip
         );
-        if (ev.whipStomped) {
-          this.audio.playWhoosh(840);
-          this.hud.showToast(`SICK WHIP  ·  ${ev.airTime.toFixed(1)}s AIR  ·  SPRINT +`, 1.8);
+        if (ev.tricksStomped && ev.tricksStomped.length > 0) {
+          this.audio.playWhoosh(880);
+          const tag = ev.tricksStomped.length >= 3 ? 'MEGA COMBO' : (ev.tricksStomped.length === 2 ? 'DOUBLE TRICK' : 'STOMPED');
+          this.hud.showToast(`${tag} · ${ev.tricksStomped.join(' + ')} +${ev.trickPoints}`, 2.1);
         } else if (ev.airTime >= 1.15) {
           this.hud.showToast(
             `BIG AIR  ${ev.airTime.toFixed(1)}s` + (ev.perfect ? '  ·  STOMPED  ·  SPRINT +' : '  ·  CASED'),
@@ -1112,6 +1136,7 @@ class ApexDescentGame {
     gu.uEdgeSoftness.value = THREE.MathUtils.clamp((this.physics.speed - 17.0) / 13.0, 0, 1) * 0.45;
     gu.uAnamorphic.value = 0.14 + tunnelWeight * 0.28 + this.wetSmooth * 0.10;
     gu.uRainGlass.value = this.rainSmooth * 0.85;
+    gu.uHdrPop.value = 0.28 * (1.0 - tunnelWeight * 0.45);
     const nearWf = Math.exp(-Math.pow((sample.t - 0.388) / 0.012, 2));
     const nearCk = Math.exp(-Math.pow((sample.t - 0.822) / 0.012, 2));
     const mistTarget = Math.min(0.65, nearWf * 0.62 + nearCk * 0.46 + this.rainSmooth * 0.12 + (biome.id === 3 ? 0.06 : 0.0));
