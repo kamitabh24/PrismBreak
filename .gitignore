@@ -1,19 +1,6 @@
-# dependencies
+# local tools and noise
+.vercel
 node_modules/
-
-# vercel
-.vercel/
-
-# logs & env
-*.log
-npm-debug.log*
-.env
-.env.*
-!.env.example
-
-# editor / OS
 .DS_Store
 Thumbs.db
-.idea/
-.vscode/
-*.swp
+*.log
