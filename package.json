@@ -1,8 +1,8 @@
 {
   "name": "apex-descent",
-  "version": "11.0.0",
+  "version": "16.0.0",
   "private": true,
-  "description": "APEX DESCENT v11 ULTRA-REALISM EDITION - photorealistic 4-biome GoPro-POV downhill MTB game with physical height-stratified Mie sun-inscatter fog, flat mirror rainwater puddles, glacial snow crystal glints, backlit foliage subsurface translucency & root contact AO, animated canyon waterfall & creek water shaders, drifting valley clouds, soaring eagles, grounded bike jump shadow, live stem GPS OLED telemetry & Fox Kashima sag O-ring.",
+  "description": "APEX DESCENT v16 (PC + MOBILE CROSS-PLATFORM EDITION) - unified 4-biome GoPro-POV downhill MTB game built for Desktop PC (WASD/Arrows + Mouse + full broadcast HUD), Mobile/Tablet (multi-touch pro controller + swipe/flick + portrait/landscape HUD), and Gamepads (Xbox/PS/Bluetooth) in one single build.",
   "type": "module",
   "scripts": {
     "dev": "node scripts/serve.mjs",

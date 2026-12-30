@@ -10,7 +10,7 @@ export class BikePhysics {
     this.s = startT * this.track.totalLength;
     this.u = 0;          // lateral offset from centerline (m)
     this.vLat = 0;       // lateral velocity (m/s)
-    this.speed = startT > 0 ? 15.0 : 4.0; // m/s forward
+    this.speed = startT > 0 ? 16.0 : 8.5; // crisp rolling drop-in (~31 km/h at Glacier gate!)
     this.height = 0;     // height above trail surface (m)
     this.vY = 0;         // vertical velocity (m/s)
     this.grounded = true;
@@ -28,6 +28,9 @@ export class BikePhysics {
     this.maxAirWhip = 0;
     this.closeCallCd = 0;
     this.flowStreak = 0;
+    this.flowScore = 0;
+    this.flowMult = 1;
+    this.flowTimer = 0;
     this.grade = 0;         // signed slope under the bike: + descending, - climbing
     this.climbMinSpeed = 0; // signed slope conserved for the HUD climb indicator
     this.crashedTimer = 0;
@@ -87,7 +90,10 @@ export class BikePhysics {
 
     // Forward acceleration & aero drag
     let acc = gravityAcc;
-    if (this.tucking && this.grounded) acc += 4.6;
+    if (this.tucking && this.grounded) {
+      const lowSpeedTorque = Math.max(0, 1.0 - this.speed / 11.0) * 4.4;
+      acc += 4.6 + lowSpeedTorque;
+    }
     if (this.boosting) acc += 8.2;
     if (this.braking && this.grounded) acc -= 18.5 * biome.grip;
 
@@ -119,7 +125,8 @@ export class BikePhysics {
 
     // Lateral velocity (carving + centrifugal drift in curves!)
     const curveForce = -sample.curvature * this.speed * this.speed * 0.62;
-    const steerPower = (7.2 + this.speed * 0.32) * biome.grip;
+    const moveFactor = THREE.MathUtils.clamp(this.speed / 3.8, 0.0, 1.0);
+    const steerPower = (7.4 + this.speed * 0.34) * biome.grip * moveFactor;
     const targetVLat = this.steer * steerPower + curveForce * (1.15 - biome.grip * 0.35);
     this.vLat = THREE.MathUtils.lerp(this.vLat, targetVLat, Math.min(1, dt * (this.grounded ? 5.8 * biome.grip : 1.2)));
 
@@ -128,6 +135,11 @@ export class BikePhysics {
     this.u += this.vLat * dt;
 
     if (this.closeCallCd > 0) this.closeCallCd = Math.max(0, this.closeCallCd - dt);
+    if (this.flowTimer > 0) {
+      this.flowTimer = Math.max(0, this.flowTimer - dt);
+      if (this.flowTimer <= 0) this.flowMult = 1;
+    }
+    if (this.grounded && this.speed > 18.0) this.flowScore += this.speed * dt * 0.65 * this.flowMult;
 
     // Keep rider safely inside walls / guardrails / forest banks with tactile bump feedback
     const maxU = sample.halfW + (biome.id === 2 ? 0.05 : 0.75);
@@ -135,6 +147,9 @@ export class BikePhysics {
       this.closeCallCd = 5.5;
       this.stamina = Math.min(1, this.stamina + 0.14);
       events.closeCall = true;
+      this.flowMult = Math.min(5, this.flowMult + 1);
+      this.flowTimer = 8.0;
+      this.flowScore += 300 * this.flowMult;
     }
     if (Math.abs(this.u) > maxU) {
       const sign = Math.sign(this.u);
@@ -144,6 +159,8 @@ export class BikePhysics {
         this.speed *= 0.84;
         this.shake = Math.min(1, this.shake + 0.55);
         events.bounced = true;
+        this.flowMult = 1;
+        this.flowTimer = 0;
       }
     }
 
@@ -169,6 +186,8 @@ export class BikePhysics {
           this.airPitch = Math.min(0.30, 0.10 + this.speed * 0.007);
           events.popped = true;
           events.launched = true;
+          this.flowTimer = Math.max(this.flowTimer, 6.0);
+          this.flowScore += 200 * this.flowMult;
           this.maxAirWhip = 0;
         }
       }
@@ -227,6 +246,12 @@ export class BikePhysics {
           const whipped = this.maxAirWhip > 0.30 && this.airTime > 0.55;
           if (whipped) events.whipStomped = true;
           this.flowStreak = events.perfect ? this.flowStreak + 1 : 0;
+          if (events.perfect || whipped) {
+            this.flowMult = Math.min(5, this.flowMult + 1);
+            this.flowTimer = 9.0;
+            const pts = (whipped ? 750 : (this.airTime >= 1.15 ? 550 : 320)) * this.flowMult;
+            this.flowScore += pts;
+          }
           this.stamina = Math.min(1, this.stamina + 0.08 + this.airTime * (events.perfect ? 0.24 : 0.12) + (whipped ? 0.16 : 0));
           // Casing penalty: hard hits on flat / uphill ground scrub speed.
           const caseLoss = THREE.MathUtils.clamp((impact - 0.25) * 0.32, 0, 0.16) * (1.0 - clean * 0.85);

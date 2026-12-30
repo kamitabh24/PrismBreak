@@ -74,6 +74,19 @@ export class BikeAudio {
       tunSrc.connect(this.tunFilter).connect(this.tunGain).connect(this.master);
       tunSrc.start();
 
+      // 5) Ambient Mountain Rainfall & Wet Tire Water-Spray Hiss
+      const rainSrc = this.ctx.createBufferSource();
+      rainSrc.buffer = buf;
+      rainSrc.loop = true;
+      this.rainFilter = this.ctx.createBiquadFilter();
+      this.rainFilter.type = 'bandpass';
+      this.rainFilter.frequency.value = 1850;
+      this.rainFilter.Q.value = 0.65;
+      this.rainGain = this.ctx.createGain();
+      this.rainGain.gain.value = 0.0;
+      rainSrc.connect(this.rainFilter).connect(this.rainGain).connect(this.master);
+      rainSrc.start();
+
       this.started = true;
     } catch {
       this.started = false;
@@ -176,7 +189,7 @@ export class BikeAudio {
     osc.stop(now + 0.016);
   }
 
-  update(dt, physics, biome, tunnelWeight = 0, lampProximity = 0) {
+  update(dt, physics, biome, tunnelWeight = 0, lampProximity = 0, rainIntensity = 0) {
     if (!this.started) return;
     const now = this.ctx.currentTime;
     const speedRatio = Math.min(1, physics.speed / 28.0);
@@ -208,6 +221,13 @@ export class BikeAudio {
       this.lampWhooshCd = 0.55;
     }
     this.prevLampProx = lampProximity;
+
+    if (this.rainGain) {
+      const outdoorRain = rainIntensity * (1.0 - tunnelWeight * 0.88);
+      const wetSpray = physics.grounded ? speedRatio * outdoorRain * 0.16 : 0;
+      this.rainFilter.frequency.setTargetAtTime(1450 + speedRatio * 1200, now, 0.1);
+      this.rainGain.gain.setTargetAtTime(outdoorRain * 0.18 + wetSpray, now, 0.12);
+    }
 
     // Iconic MTB freehub ratchet buzzing when coasting (not pedaling/tucking hard)
     if (!physics.tucking && physics.speed > 5.0) {

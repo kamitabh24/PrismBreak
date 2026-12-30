@@ -4,14 +4,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="author" content="Amitabh Kumar" />
-  <meta name="description" content="APEX DESCENT — a 4.2 km first-person downhill mountain bike run through snow, canyon road, tunnel and forest. Runs in the browser on desktop and mobile." />
-  <meta name="theme-color" content="#0d1117" />
+  <meta name="description" content="APEX DESCENT — a 4.2 km first-person downhill mountain bike run through snow, canyon road, tunnel and misty rainforest. Runs in the browser on desktop and mobile." />
+  <meta name="theme-color" content="#080c12" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>APEX DESCENT — 4-Biome Downhill MTB</title>
   <link rel="manifest" href="manifest.webmanifest" />
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=16" />
   <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
   <script type="importmap">
   {
@@ -22,19 +22,22 @@
   }
   </script>
 </head>
-<body>
+<body class="state-start" data-biome="0">
   <canvas id="game-canvas"></canvas>
 
-  <!-- Vignette, sensor grain, lens look and the tunnel lamp wash are all rendered
-       inside the WebGL colour-grade pass (src/grade.js); the cockpit is a real 3D
-       rig parented to the camera (src/cockpit.js). No DOM overlays are used. -->
-
-  <!-- Minimalist GoPro Action-Cam HUD -->
+  <!-- =====================================================================
+       INTERNATIONAL AAA BROADCAST HUD (UCI / RED BULL / FORZA TELEMETRY)
+       ===================================================================== -->
   <div id="hud">
+    <!-- Top-Left: Broadcast Sector Timing & 4-Biome Progress -->
     <div id="hud-top-left">
-      <div class="zone-pill">
-        <span id="zone-num">01</span>
-        <span id="zone-name">GLACIER PEAK</span>
+      <div class="timing-header">
+        <span class="timing-accent"></span>
+        <div class="zone-pill">
+          <span id="zone-num">01</span>
+          <span class="zone-sep">/</span>
+          <span id="zone-name">GLACIER PEAK</span>
+        </div>
       </div>
       <div id="run-timer">00:00.0</div>
       <div class="progress-wrap">
@@ -46,138 +49,373 @@
         </div>
         <div class="progress-meta">
           <span id="progress-pct">0% DESCENT</span>
-          <span>4.2 KM LINE</span>
+          <span id="dist-rem">4.2 KM LEFT</span>
+        </div>
+      </div>
+      <div id="flow-badge" class="flow-badge">
+        <span class="flow-lbl">FLOW</span>
+        <span id="flow-score">0</span>
+        <span id="flow-mult" class="flow-mult">x1</span>
+      </div>
+    </div>
+
+    <!-- Top-Right: Compact Sector Switcher + Micro Telemetry Controls -->
+    <div id="hud-top-right">
+      <div class="biome-jump-bar" title="Quick-jump to any biome (Keys 1-4)">
+        <button data-zone="0" class="active"><span>01</span> GLACIER</button>
+        <button data-zone="1"><span>02</span> CANYON</button>
+        <button data-zone="2"><span>03</span> TUNNEL</button>
+        <button data-zone="3"><span>04</span> FOREST</button>
+      </div>
+      <div class="hud-util-group">
+        <button id="btn-cam-hud" class="hud-chip-btn" type="button" title="Toggle Camera: Chest Cam / Helmet Cam (Key C)">CHEST</button>
+        <button id="btn-weather-hud" class="hud-chip-btn" type="button" title="Toggle Weather: Auto / Rain / Clear (Key T)">AUTO</button>
+        <button id="btn-quality-hud" class="hud-chip-btn" type="button" title="Cycle Graphics Quality: Low / Med / High / Ultra (Key Q)">HIGH</button>
+        <button id="btn-mute-hud" class="hud-chip-btn icon-only" type="button" title="Toggle Audio (Key M)" aria-label="Toggle audio">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path class="vol-wave" d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path class="vol-wave" d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+        </button>
+        <div id="fps-badge">60 FPS</div>
+        <button id="btn-pause-desk" class="hud-chip-btn icon-only" type="button" title="Pause Menu (Esc)" aria-label="Pause">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true">
+            <rect x="6" y="4" width="4" height="16" rx="1"></rect>
+            <rect x="14" y="4" width="4" height="16" rx="1"></rect>
+          </svg>
+        </button>
+      </div>
+      <button id="btn-pause-touch" type="button" aria-label="Pause game">❚❚</button>
+    </div>
+
+    <!-- Center-Top: Dual-Line Broadcast Callout Banner -->
+    <div id="hud-center-toast"></div>
+
+    <!-- Bottom-Right: AAA SVG Radial Speedometer + Slope + Stamina Telemetry -->
+    <div id="hud-bottom-right">
+      <div class="speedo-cluster">
+        <svg class="speedo-svg" viewBox="0 0 160 116" width="160" height="116" aria-hidden="true">
+          <defs>
+            <linearGradient id="speedoGrad" x1="0%" y1="100%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#38c9ff"/>
+              <stop offset="55%" stop-color="#ff8c38"/>
+              <stop offset="100%" stop-color="#ff2e63"/>
+            </linearGradient>
+          </defs>
+          <!-- 220-deg arc centered at (80,82), r=64, length ~245.7 -->
+          <path class="speedo-bg" d="M 24 114 A 64 64 0 1 1 136 114" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="6" stroke-linecap="round"/>
+          <path id="speedo-arc" class="speedo-arc" d="M 24 114 A 64 64 0 1 1 136 114" fill="none" stroke="url(#speedoGrad)" stroke-width="6.5" stroke-linecap="round" stroke-dasharray="246" stroke-dashoffset="246"/>
+        </svg>
+        <div class="speed-readout">
+          <span id="speed-val">0</span>
+          <span class="speed-unit">KM/H</span>
+        </div>
+      </div>
+
+      <div class="telemetry-subrow">
+        <div id="grade-val" class="grade-val">▼ 0%</div>
+        <div class="status-pills">
+          <span id="pill-tuck" class="pill">TUCK</span>
+          <span id="pill-boost" class="pill">BOOST</span>
+          <span id="pill-air" class="pill">AIR</span>
+          <span id="pill-light" class="pill">LED</span>
+        </div>
+      </div>
+
+      <div class="stamina-row">
+        <span class="stamina-label">SPRINT</span>
+        <div class="stamina-track">
+          <div id="stamina-fill"></div>
+          <span class="stam-seg" style="left:25%"></span>
+          <span class="stam-seg" style="left:50%"></span>
+          <span class="stam-seg" style="left:75%"></span>
         </div>
       </div>
     </div>
 
-    <div id="hud-top-right">
-      <div class="biome-jump-bar" title="Quick-jump to any biome (Keys 1-4)">
-        <button data-zone="0" class="active">1 GLACIER</button>
-        <button data-zone="1">2 CANYON</button>
-        <button data-zone="2">3 TUNNEL</button>
-        <button data-zone="3">4 FOREST</button>
-      </div>
-      <div id="fps-badge">60 FPS</div>
-      <button id="btn-pause-touch" type="button" aria-label="Pause game">❚❚</button>
-    </div>
-
-    <div id="hud-center-toast"></div>
-
-    <div id="hud-bottom-right">
-      <div class="speed-readout">
-        <span id="speed-val">0</span>
-        <span class="speed-unit">KM/H</span>
-      </div>
-      <div id="grade-val" class="grade-val">▼ 0%</div>
-      <div class="stamina-row">
-        <span class="stamina-label">STAMINA</span>
-        <div class="stamina-track"><div id="stamina-fill"></div></div>
-      </div>
-      <div class="status-pills">
-        <span id="pill-tuck" class="pill">TUCK</span>
-        <span id="pill-boost" class="pill">BOOST</span>
-        <span id="pill-air" class="pill">AIR</span>
-      </div>
-    </div>
-
-    <!-- Live Heading-Up Circular Mini-Map Radar & Elevation Profile (auto-hidden on touch screens) -->
+    <!-- Bottom-Left: Heading-Up Circular Radar & Elevation Profile -->
     <div id="hud-radar-wrap" aria-hidden="true">
       <div class="radar-ring">
-        <canvas id="minimap-canvas" width="136" height="136"></canvas>
+        <canvas id="minimap-canvas" width="128" height="128"></canvas>
       </div>
       <div class="radar-telemetry">
-        <div class="radar-alt"><span id="alt-val">580 M</span> <span class="radar-lbl">ALT</span></div>
-        <canvas id="elev-canvas" width="108" height="28"></canvas>
+        <div class="radar-alt"><span id="alt-val">1480 M</span> <span class="radar-lbl">ELEV</span></div>
+        <canvas id="elev-canvas" width="112" height="28"></canvas>
       </div>
     </div>
 
+    <!-- Minimalist Low-Profile Keycap Strip -->
     <div id="hud-controls-hint">
-      <span><b>W/↑</b> Pedal / Tuck</span>
-      <span><b>A/D</b> Carve</span>
-      <span><b>S/↓</b> Brake</span>
-      <span><b>Space</b> Hop</span>
-      <span><b>Shift</b> Boost</span>
-      <span><b>1–4</b> Biomes</span>
-      <span><b>L</b> Light</span>
-      <span><b>R</b> Reset</span>
+      <span><kbd>W</kbd> Pedal</span>
+      <span><kbd>A</kbd><kbd>D</kbd> Steer</span>
+      <span><kbd>S</kbd> Brake</span>
+      <span><kbd>SPACE</kbd> Hop</span>
+      <span><kbd>SHIFT</kbd> Boost</span>
+      <span><kbd>T</kbd> Rain</span>
+      <span><kbd>C</kbd> Cam</span>
+      <span><kbd>Q</kbd> GFX</span>
     </div>
   </div>
 
-  <!-- Touch controls: shown only on phones / tablets (body.has-touch) -->
+  <!-- =====================================================================
+       MOBILE / TABLET PRO-CONTROLLER TOUCH LAYER (body.has-touch)
+       ===================================================================== -->
   <div id="touch-layer">
     <div id="touch-steer" aria-label="Steering">
-      <button class="tbtn round" type="button" data-touch="left" aria-label="Steer left">&#9664;</button>
-      <button class="tbtn round" type="button" data-touch="right" aria-label="Steer right">&#9654;</button>
+      <button class="tbtn round" type="button" data-touch="left" aria-label="Steer left">
+        <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+      </button>
+      <button class="tbtn round" type="button" data-touch="right" aria-label="Steer right">
+        <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+      </button>
     </div>
     <div id="touch-actions" aria-label="Actions">
       <button class="tbtn act" type="button" data-touch="tuck" aria-label="Tuck">TUCK</button>
-      <button class="tbtn act" type="button" data-touch="boost" aria-label="Boost">BOOST</button>
-      <button class="tbtn act" type="button" data-touch="brake" aria-label="Brake">BRAKE</button>
+      <button class="tbtn act boost-btn" type="button" data-touch="boost" aria-label="Boost">BOOST</button>
+      <button class="tbtn act brake-btn" type="button" data-touch="brake" aria-label="Brake">BRAKE</button>
       <button class="tbtn act hop" type="button" data-touch="hop" aria-label="Hop">HOP</button>
     </div>
-    <div id="rotate-hint" role="status">&#8635; Turn your phone sideways for the full cockpit view</div>
+    <div id="rotate-hint" role="status">&#8635; Rotate to landscape for the full cockpit view</div>
   </div>
 
-  <!-- Start Screen -->
-  <div id="overlay-start" class="screen-overlay visible">
-    <div class="overlay-card">
-      <div class="brand-tag">4-BIOME SEAMLESS DESCENT · 4.2 KM · 555 M DROP</div>
-      <div class="brand-tag brand-tag-sub">UPHILL PINCHES · ROLLERS · 19 JUMPS · CREST LAUNCHES</div>
-      <h1>APEX DESCENT</h1>
-      <p class="subtitle">Glacier Snow Peak &rarr; Canyon Highway &rarr; Mountain Tunnel &rarr; Root Singletrack</p>
-      <div class="controls-grid controls-desktop">
-        <div><strong>W / &uarr;</strong> Aero Tuck &amp; Pedal</div>
-        <div><strong>A / D</strong> Lean &amp; Carve</div>
-        <div><strong>S / &darr;</strong> Hydraulic Brake</div>
-        <div><strong>Space</strong> Bunny Hop / Kicker</div>
-        <div><strong>W / S / A / D air</strong> Pitch &amp; Mid-Air Whip</div>
-        <div><strong>Shift</strong> Sprint Burst</div>
-        <div><strong>1 – 4</strong> Jump to Any Biome</div>
+  <!-- =====================================================================
+       AAA FULLSCREEN STUDIO LOADING SCREEN
+       ===================================================================== -->
+  <div id="overlay-loading" class="loading-screen">
+    <svg class="topo-bg" viewBox="0 0 1200 700" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <g fill="none" stroke="rgba(255,255,255,0.045)" stroke-width="1.2">
+        <path d="M-80 560 Q 220 420 480 480 T 1060 390 T 1320 460"/>
+        <path d="M-80 500 Q 260 340 520 410 T 1080 310 T 1320 390"/>
+        <path d="M-80 440 Q 280 260 560 340 T 1100 230 T 1320 310"/>
+        <path d="M-80 380 Q 300 180 600 270 T 1120 150 T 1320 230"/>
+        <path d="M-80 620 Q 200 500 460 550 T 1040 470 T 1320 530"/>
+      </g>
+    </svg>
+    <div class="loading-inner">
+      <div class="loading-emblem">
+        <svg viewBox="0 0 64 64" width="54" height="54" aria-hidden="true">
+          <defs>
+            <linearGradient id="mtnGrad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#ff8c38"/>
+              <stop offset="100%" stop-color="#ff2e63"/>
+            </linearGradient>
+          </defs>
+          <path d="M6 48 L24 15 L36 35 L44 22 L58 48 Z" fill="url(#mtnGrad)"/>
+          <path d="M24 15 L18 27 L24 24 L29 28 Z" fill="#ffffff" opacity="0.95"/>
+          <path d="M44 22 L40 30 L44 28 L48 31 Z" fill="#ffffff" opacity="0.90"/>
+        </svg>
       </div>
-      <div class="controls-grid controls-touch">
-        <div><strong>&#9664; &#9654;</strong> Steer &amp; Carve</div>
-        <div><strong>TUCK</strong> Aero Tuck &amp; Pedal</div>
-        <div><strong>BRAKE</strong> Hydraulic Brake</div>
-        <div><strong>HOP</strong> Bunny Hop / Kicker</div>
-        <div><strong>BOOST</strong> Sprint Burst</div>
-        <div><strong>Swipe</strong> Steer &middot; flick up to hop</div>
+      <div class="loading-kicker">ALPINE FREERIDE TELEMETRY ENGINE</div>
+      <h1 class="loading-title"><span>APEX</span> DESCENT</h1>
+      <div class="loading-bar-track">
+        <div id="load-fill" class="loading-bar-fill"></div>
       </div>
-      <button id="btn-start" class="btn-primary">DROP IN</button>
-      <div id="best-run-line" class="best-line"></div>
-      <p class="credit-line">Developed by <a href="https://www.linkedin.com/in/kamitabh/" target="_blank" rel="noopener noreferrer">Amitabh Kumar</a></p>
+      <div class="loading-meta">
+        <span id="load-status">Initializing Alpine Engine...</span>
+        <span id="load-pct">0%</span>
+      </div>
+      <div id="load-tip" class="loading-tip">PRO TIP: Carve <kbd>A</kbd>/<kbd>D</kbd> mid-air to throw a downhill Whip and refill Sprint stamina.</div>
     </div>
   </div>
 
-  <!-- Finish Screen -->
+  <!-- =====================================================================
+       AAA FULL-BLEED ASYMMETRIC START SCREEN (SHOWCASES LIVE 3D WORLD!)
+       ===================================================================== -->
+  <div id="overlay-start" class="screen-overlay start-screen visible">
+    <div class="start-layout">
+      <div class="start-hero">
+        <div class="hero-kicker">
+          <span class="kicker-dot"></span>
+          <span>4-BIOME SEAMLESS FREERIDE · 4.2 KM · 555 M DROP</span>
+        </div>
+        <h1 class="hero-title">
+          <span class="t-top">APEX</span>
+          <span class="t-bot">DESCENT</span>
+        </h1>
+        <p class="hero-sub">One unbroken mountain descent — Glacier Snow Peak, Rain-Slick Canyon Highway, Sodium Tunnel &amp; Pacific Northwest Root Singletrack.</p>
+
+        <!-- Clickable Biome Drop-In Strip -->
+        <div class="route-strip" aria-label="Select starting biome">
+          <button type="button" class="route-card active" data-start-zone="0">
+            <span class="rc-num">01</span>
+            <span class="rc-name">GLACIER</span>
+            <span class="rc-meta">1480M · SNOW</span>
+          </button>
+          <button type="button" class="route-card" data-start-zone="1">
+            <span class="rc-num">02</span>
+            <span class="rc-name">CANYON</span>
+            <span class="rc-meta">ASPHALT · 100 KM/H</span>
+          </button>
+          <button type="button" class="route-card" data-start-zone="2">
+            <span class="rc-num">03</span>
+            <span class="rc-name">TUNNEL</span>
+            <span class="rc-meta">SODIUM · CHICANE</span>
+          </button>
+          <button type="button" class="route-card" data-start-zone="3">
+            <span class="rc-num">04</span>
+            <span class="rc-name">FOREST</span>
+            <span class="rc-meta">RAIN · SINGLETRACK</span>
+          </button>
+        </div>
+
+        <!-- Compact Live Graphics & Weather Configurator -->
+        <div class="settings-panel">
+          <div class="setting-row">
+            <span class="setting-lbl">GRAPHICS QUALITY</span>
+            <div class="seg-group" data-setting="quality">
+              <button type="button" data-val="low">LOW</button>
+              <button type="button" data-val="medium">MED</button>
+              <button type="button" data-val="high" class="active">HIGH</button>
+              <button type="button" data-val="ultra">ULTRA</button>
+            </div>
+          </div>
+          <div class="setting-row">
+            <span class="setting-lbl">WEATHER MODE</span>
+            <div class="seg-group" data-setting="weather">
+              <button type="button" data-val="auto" class="active">AUTO</button>
+              <button type="button" data-val="rain">RAIN</button>
+              <button type="button" data-val="clear">CLEAR</button>
+            </div>
+          </div>
+          <div class="setting-row">
+            <span class="setting-lbl">CONTROLS</span>
+            <div class="seg-group" data-setting="controls">
+              <button type="button" data-val="auto" class="active">AUTO</button>
+              <button type="button" data-val="pc">PC</button>
+              <button type="button" data-val="touch">MOBILE</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="cta-row">
+          <button id="btn-start" class="btn-primary cta-hero">
+            <span>DROP IN</span>
+            <kbd class="cta-kbd only-desktop">ENTER</kbd>
+          </button>
+          <div id="best-run-line" class="best-line">FIRST DESCENT — SET YOUR RECORD</div>
+        </div>
+
+        <p class="credit-line">Developed by <a href="https://www.linkedin.com/in/kamitabh/" target="_blank" rel="noopener noreferrer">Amitabh Kumar</a></p>
+      </div>
+
+      <!-- Right-Side Minimalist Controls Reference (leaves 3D mountain view open!) -->
+      <div class="start-controls-panel">
+        <div class="scp-title">RIDER CONTROLS</div>
+        <div class="controls-grid controls-desktop">
+          <div><kbd>W</kbd> / <kbd>&uarr;</kbd> <span>Pedal &amp; Tuck</span></div>
+          <div><kbd>A</kbd> / <kbd>D</kbd> <span>Carve &amp; Air Whip</span></div>
+          <div><kbd>S</kbd> / <kbd>&darr;</kbd> <span>Hydraulic Brake</span></div>
+          <div><kbd>SPACE</kbd> <span>Bunny Hop / Pop</span></div>
+          <div><kbd>SHIFT</kbd> <span>Sprint Burst</span></div>
+          <div><kbd>T</kbd> / <kbd>Q</kbd> <span>Rain / Quality</span></div>
+          <div><kbd>C</kbd> / <kbd>L</kbd> / <kbd>M</kbd> <span>Cam / Light / Mute</span></div>
+          <div><kbd>1–4</kbd> <span>Jump to Biome</span></div>
+        </div>
+        <div class="controls-grid controls-touch">
+          <div><kbd>&#9664; &#9654;</kbd> <span>Steer &amp; Carve</span></div>
+          <div><kbd>TUCK</kbd> <span>Pedal &amp; Tuck</span></div>
+          <div><kbd>BRAKE</kbd> <span>Hydraulic Brake</span></div>
+          <div><kbd>HOP</kbd> <span>Bunny Hop</span></div>
+          <div><kbd>BOOST</kbd> <span>Sprint Burst</span></div>
+          <div><kbd>SWIPE</kbd> <span>Analog Steer / Flick Up</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       AAA FINISH PODIUM & RUN TELEMETRY OVERLAY
+       ===================================================================== -->
   <div id="overlay-finish" class="screen-overlay">
-    <div class="overlay-card">
+    <div class="overlay-card finish-card">
       <div class="brand-tag">VALLEY FINISH ARCH REACHED</div>
-      <h1>RUN COMPLETE</h1>
+      <div class="medal-row">
+        <span id="fin-medal" class="medal-badge gold">GOLD MEDAL</span>
+        <span id="fin-new-best" class="new-best-pill">NEW PERSONAL BEST</span>
+      </div>
+      <h1 class="modal-title">RUN COMPLETE</h1>
       <div class="stats-grid">
-        <div class="stat-box"><span class="stat-lbl">TIME</span><span id="fin-time" class="stat-val">00:00.0</span></div>
+        <div class="stat-box"><span class="stat-lbl">FINISH TIME</span><span id="fin-time" class="stat-val">00:00.0</span></div>
         <div class="stat-box"><span class="stat-lbl">TOP SPEED</span><span id="fin-speed" class="stat-val">0 KM/H</span></div>
         <div class="stat-box"><span class="stat-lbl">MAX AIRTIME</span><span id="fin-air" class="stat-val">0.0 s</span></div>
-        <div class="stat-box"><span class="stat-lbl">BEST TIME</span><span id="fin-best" class="stat-val">--:--.-</span></div>
+        <div class="stat-box"><span class="stat-lbl">BEST RECORD</span><span id="fin-best" class="stat-val">--:--.-</span></div>
       </div>
-      <button id="btn-restart" class="btn-primary">RIDE AGAIN</button>
+      <div class="fin-flow-bar"><span class="stat-lbl">FREERIDE FLOW SCORE</span><span id="fin-flow" class="fin-flow-val">0 PTS</span></div>
+      <div class="btn-row">
+        <button id="btn-restart" class="btn-primary">RIDE AGAIN</button>
+      </div>
       <p class="credit-line">Developed by <a href="https://www.linkedin.com/in/kamitabh/" target="_blank" rel="noopener noreferrer">Amitabh Kumar</a></p>
     </div>
   </div>
 
-  <!-- Pause Screen -->
+  <!-- =====================================================================
+       AAA MOTORSPORT PAUSE OVERLAY
+       ===================================================================== -->
   <div id="overlay-pause" class="screen-overlay">
-    <div class="overlay-card small">
-      <h2>PAUSED</h2>
+    <div class="overlay-card small pause-card">
+      <div class="brand-tag">SESSION PAUSED</div>
+      <h2 class="modal-title">PAUSED</h2>
       <p class="subtitle"><span class="only-desktop">Press Esc to resume or R to respawn at checkpoint</span><span class="only-touch">Tap RESUME to keep riding</span></p>
+      <div class="settings-panel">
+        <div class="setting-row">
+          <span class="setting-lbl">GRAPHICS</span>
+          <div class="seg-group" data-setting="quality">
+            <button type="button" data-val="low">LOW</button>
+            <button type="button" data-val="medium">MED</button>
+            <button type="button" data-val="high" class="active">HIGH</button>
+            <button type="button" data-val="ultra">ULTRA</button>
+          </div>
+        </div>
+        <div class="setting-row">
+          <span class="setting-lbl">WEATHER</span>
+          <div class="seg-group" data-setting="weather">
+            <button type="button" data-val="auto" class="active">AUTO</button>
+            <button type="button" data-val="rain">RAIN</button>
+            <button type="button" data-val="clear">CLEAR</button>
+          </div>
+        </div>
+        <div class="setting-row">
+          <span class="setting-lbl">CONTROLS</span>
+          <div class="seg-group" data-setting="controls">
+            <button type="button" data-val="auto" class="active">AUTO</button>
+            <button type="button" data-val="pc">PC</button>
+            <button type="button" data-val="touch">MOBILE</button>
+          </div>
+        </div>
+        <div class="setting-row">
+          <span class="setting-lbl">CAMERA</span>
+          <div class="seg-group" data-setting="camera">
+            <button type="button" data-val="chest" class="active">CHEST</button>
+            <button type="button" data-val="helmet">HELMET</button>
+          </div>
+        </div>
+        <div class="setting-row">
+          <span class="setting-lbl">AUDIO</span>
+          <div class="seg-group" data-setting="audio">
+            <button type="button" data-val="on" class="active">ON</button>
+            <button type="button" data-val="off">MUTE</button>
+          </div>
+        </div>
+        <div class="setting-row">
+          <span class="setting-lbl">JUMP BIOME</span>
+          <div class="seg-group" data-setting="biome-jump">
+            <button type="button" data-val="0">01</button>
+            <button type="button" data-val="1">02</button>
+            <button type="button" data-val="2">03</button>
+            <button type="button" data-val="3">04</button>
+          </div>
+        </div>
+      </div>
       <div class="btn-row">
         <button id="btn-resume" class="btn-primary">RESUME</button>
-        <button id="btn-reset-top" class="btn-secondary">RESTART RUN</button>
+        <button id="btn-checkpoint-pause" class="btn-secondary">CHECKPOINT</button>
+        <button id="btn-reset-top" class="btn-secondary">RESTART</button>
       </div>
       <p class="credit-line">Developed by <a href="https://www.linkedin.com/in/kamitabh/" target="_blank" rel="noopener noreferrer">Amitabh Kumar</a></p>
     </div>
   </div>
 
-  <script type="module" src="src/main.js"></script>
+  <script type="module" src="src/main.js?v=16"></script>
 </body>
 </html>

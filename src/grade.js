@@ -41,6 +41,8 @@ const GradeShader = {
     uEdgeSoftness:   { value: 0.0 },       // subtle wide-angle corner lens softness at high speed
     uAnamorphic:     { value: 0.16 },      // subtle horizontal cinema glass flare on HDR > 1.65
     uLensMist:       { value: 0.0 },       // subtle moisture haze near waterfall / misty creek
+    uRainGlass:      { value: 0.0 },       // sliding raindrops on GoPro lens
+    uGradeQuality:   { value: 1.0 },       // 0 = fast low/mobile tier, 1 = full cinema pipeline
     uVignette:       { value: 0.30 },
     uGrain:          { value: 0.028 },
     uSharpen:        { value: 0.32 },
@@ -82,6 +84,8 @@ const GradeShader = {
     uniform float uEdgeSoftness;
     uniform float uAnamorphic;
     uniform float uLensMist;
+    uniform float uRainGlass;
+    uniform float uGradeQuality;
     uniform float uVignette;
     uniform float uGrain;
     uniform float uSharpen;
@@ -140,6 +144,26 @@ const GradeShader = {
       // 1. lens: gentle barrel distortion with sensor crop + subtle corner chromatic aberration
       float rn = sqrt(r2 * 0.5);
       vec2 duv = 0.5 + c * (1.0 - uDistort * (1.0 - rn * rn));
+      float dropSpec = 0.0;
+      if (uRainGlass > 0.02 && r2 > 0.12) {
+        vec2 rGrid = vec2(duv.x * uAspect * 6.2, duv.y * 5.4);
+        float colId = floor(rGrid.x);
+        float dropRate = 0.24 + hash12(vec2(colId, 7.3)) * 0.26;
+        vec2 flow = vec2(rGrid.x, rGrid.y + uTime * dropRate + hash12(vec2(colId, 3.1)) * 9.0);
+        vec2 cell = floor(flow);
+        vec2 gv = fract(flow) - 0.5;
+        float rnd = hash12(cell + vec2(17.1, 41.7));
+        if (rnd > 0.42) {
+          vec2 off = vec2((hash12(cell + 1.3) - 0.5) * 0.48, (hash12(cell + 5.7) - 0.5) * 0.36);
+          vec2 dp = (gv - off) * vec2(1.0, 1.35);
+          float d = length(dp);
+          float rad = 0.12 + (rnd - 0.42) * 0.14;
+          float rimMask = smoothstep(0.12, 0.48, r2) * uRainGlass;
+          float drop = smoothstep(rad, rad * 0.30, d) * rimMask;
+          duv = clamp(duv - dp * drop * 0.055, 0.002, 0.998);
+          dropSpec = smoothstep(rad * 0.75, rad * 0.18, length(dp - vec2(-rad * 0.22, rad * 0.26))) * drop * 0.16;
+        }
+      }
       vec2 ca = (duv - 0.5) * (r2 * uAberration);
       vec3 hdr;
       hdr.r = texture2D(tDiffuse, duv + ca).r;
@@ -172,7 +196,7 @@ const GradeShader = {
       }
 
       // 2b. halation: warm red-orange highlight bleed (film stock / optical glass scatter)
-      if (uHalation > 0.001) {
+      if (uHalation > 0.001 && uGradeQuality > 0.5) {
         vec3 halo = vec3(0.0);
         for (int i = 0; i < 5; i++) {
           float a = float(i) * 1.2566371 + 0.4;
@@ -186,7 +210,7 @@ const GradeShader = {
       }
 
       // 2c. subtle horizontal anamorphic glass flare on brightest HDR sources (sodium lamps / exit portal)
-      if (uAnamorphic > 0.001) {
+      if (uAnamorphic > 0.001 && uGradeQuality > 0.5) {
         vec3 streak = vec3(0.0);
         float pxX = 1.0 / uResolution.x;
         streak += max(texture2D(tDiffuse, clamp(duv + vec2(10.0 * pxX, 0.0), 0.002, 0.998)).rgb - 1.55, 0.0) * 0.35;
@@ -277,6 +301,8 @@ const GradeShader = {
       float g1 = hash12(uv * uResolution + vec2(uTime * 61.7, uTime * 37.3));
       float g2 = hash12(uv * uResolution + vec2(13.7 - uTime * 23.1, 7.3 + uTime * 17.9));
       col += (g1 + g2 - 1.0) * uGrain * (1.0 - luma2 * 0.75);
+
+      col += vec3(0.85, 0.93, 1.0) * dropSpec;
 
       // 8. 8-bit triangular dithering (1 LSB)
       float d1 = hash12(uv * uResolution + vec2(11.7, 3.9));

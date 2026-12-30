@@ -1,4 +1,4 @@
-# APEX DESCENT v11 (ULTRA-REALISM EDITION)
+# APEX DESCENT v16 (PC + MOBILE CROSS-PLATFORM EDITION)
 
 First-person GoPro-POV 4-biome downhill mountain biking game. Three.js r168 ES modules, vanilla JS, no build step. One unbroken 4.24 km line (555 m net drop) through four biomes with no loading screens, sculpted with real uphill pinches, rollers, crest launches and 19 kicker ramps, finished by an ultra-real camera colour grade.
 
@@ -296,3 +296,58 @@ Measured against the v5 captures at the same frames (1280 x 720, high tier): mea
 3. **Foliage Backlit Subsurface Translucency & Root Contact AO (`src/world.js`):** Every spruce, pine, fern, and bush now receives root-base contact AO (`uv.y` gradient) to ground it into the soil/snow plus backlit emerald-gold subsurface translucency when sunlit from behind.
 4. **Living Alpine World (`src/world.js`):** Added an animated GLSL Canyon Cliff Waterfall with rising mist spray (`t = 0.388`), upgraded the North-Shore Creek Bridge water to an animated flowing ripple & foam shader, scattered slowly drifting low-altitude mountain cloud wisps & forest mist ribbons, added 5 soaring alpine golden eagles circling over the gorges, and added a grounded dynamic bike contact shadow that pulls away beneath the tires during big jumps.
 5. **Live Stem GPS OLED Display, Fox Sag O-Ring & Cinema Optics (`src/cockpit.js`, `src/grade.js`):** Added a real-time 128×160 OLED telemetry screen rendered directly onto the bike's stem computer (live KM/H, biome code, grade %, stamina bar, AIR/BOOST state), a sliding orange Fox Kashima fork travel O-ring, anodized headset spacers, subtle horizontal anamorphic glass flare on HDR > 1.55 light sources, and natural optical lens mist near the waterfall and creek bridge.
+
+---
+
+## What the v12 MASTER pass fixed & upgraded
+
+1. **Screenshot visual bug fixes:**
+   - Fixed floating cliff cards: tightly cropped `cliff_rock.png` (removed 84 px bottom gap), eroded sharp rectangular side walls, muted bright grass to alpine slate-moss, and buried outcrops deep into the lower scree.
+   - Eliminated the stark flat white valley slab: replaced solid white `valleyDisc` with a textured atmospheric alpine valley mist floor, softened the lower band of `mountain_backdrop.png`, and cleared stray bottom watermark alpha pixels.
+   - Softened `snow_trail.jpg` into velvety overcast alpine snow.
+   - Redesigned the 3D cockpit (`src/cockpit.js`): slim anatomical matte-fabric racing gloves, rounded CNC direct-mount stem & sculpted dual-crown fork bridge, sleek low-profile brake perches, compact cylindrical CNC LED barrel headlamp, and cleanly routed brake cables with zero floating ends.
+2. **WASD controls, steering & animation fixes (`src/main.js`, `src/physics.js`, `src/cockpit.js`):**
+   - Fixed inverted handlebar steering and inverted camera banking roll (`D` turns front wheel right and leans camera clockwise right; `A` turns left and leans left).
+   - Bulletproof WASD + Arrow key handling (`e.code` + `e.key` fallback), snappy low-speed pedal launch from standstill, no standstill crab-walking, and lifelike pedaling cadence rock when holding `W`.
+3. **Cinematic Rainfall & Wet-Road Weather System (`AUTO` / `RAIN` / `CLEAR` — `T` key):**
+   - 3D slanted falling rain streaks (`src/particles.js`), refractive GoPro lens raindrops (`uRainGlass` in `src/grade.js`), dynamic wet glossy asphalt reflections & expanding puddles (`uRainWetness` in `src/world.js`), and procedural rain + wet-tire-spray audio muffled inside the tunnel (`src/audio.js`).
+4. **Live Graphics Quality Selector (`LOW` / `MED` / `HIGH` / `ULTRA` — `Q` key):**
+   - Switchable live from Start Screen, Pause Screen, or top-right HUD (persisted in `localStorage`) — updates DPR, MSAA, shadows, bloom, grade quality, and rain density without reloading. Roads switched to fast `MeshStandardMaterial` + custom wet Fresnel sheen for smooth FPS.
+5. **Fast Load & AAA Loading Screen (`index.html`, `styles.css`, `src/main.js`):**
+   - Optimized asset footprint from 21.7 MB down to ~10.2 MB (~2.1× faster download while keeping hero albedos at 1024×1024) and added a real `THREE.LoadingManager` fullscreen progress screen.
+
+---
+
+## What the v13 INTERNATIONAL AAA UI pass changed
+
+1. **Full-bleed asymmetric AAA Start Screen:** Replaced the centered modal popup with a Forza/Steep-style left-aligned motorsport hero layout over the live breathing 3D mountain view, interactive 4-biome route preview cards (`01 GLACIER` / `02 CANYON` / `03 TUNNEL` / `04 FOREST`) that live-switch the 3D background preview, integrated Graphics & Weather selectors, and a sleek right-side keycap controls legend.
+2. **International Broadcast Telemetry HUD (`index.html`, `styles.css`, `src/hud.js`):**
+   - Dynamic biome-coded accent theme (`--accent`) shifting automatically across Glacier Ice, Canyon Orange, Tunnel Amber, and Forest Emerald.
+   - Crisp **SVG Radial Speedometer Arc** (`0–108 KM/H`) with gradient redline progress, segmented Sprint Stamina bar, slope telemetry pill, and live `LED` headlight indicator.
+   - UCI / Red Bull-style top-left broadcast timing block with live remaining distance countdown (`4.2 KM LEFT` -> `0.0 KM LEFT`), decluttered top-right controls with persistent Audio Mute (`M`) and desktop Pause button, and dual-line skewed broadcast callouts.
+3. **AAA Loading Screen, Pause Menu & Finish Podium:** Added topographic mountain contour background on the loading screen, frosted chamfered motorsport Pause Menu with Checkpoint Respawn + Audio/Weather/Graphics controls, and automatic `GOLD / SILVER / BRONZE` finish medals with a `NEW PERSONAL BEST` ribbon.
+
+---
+
+## What the v14 ULTIMATE pass upgraded
+
+1. **Instant cache-busted Vercel deployments (`vercel.json`, `index.html`, `src/world.js`):** Fixed stale browser/CDN caching by adding `max-age=0, must-revalidate` for HTML/CSS/JS and `?v=14` version tags on CSS, entry JS, and texture loaders so every Vercel deploy updates immediately on refresh.
+2. **Dedicated Virgin Alpine Snowfield (`assets/tex/alpine_snow.jpg` + `_n` + `_r`):** Replaced the tire-track road texture on Glacier Peak's 118 m right mountainside with seamless wind-sculpted sastrugi alpine snowdrifts and denser cascading snow-laden spruce clusters.
+3. **Pro Stitched Cockpit & Fluid Camera Physics (`src/cockpit.js`):** Upgraded rider sleeves to detailed Gore-Tex Enduro jersey textures (ballistic forearm panel, taped seams, mud flecks) and gloves to hex-mesh armored racing textures with molded Velcro wrist straps & orange pull-tabs. Added **Apex Look-Ahead** into turns, **Boost Surge** feel, and live **`C` key Camera Toggle** (**CHEST CAM** vs **HELMET CAM**).
+4. **World Realism & Gameplay Polish (`src/world.js`, `src/physics.js`, `src/hud.js`, `src/main.js`):** Added glowing reflective cat's-eye road studs down Canyon Highway, overhead galvanized cable trays + subtle sodium lamp flicker in the Mountain Tunnel, instant rolling `31 km/h` Glacier Drop-In, scenic panoramic Start Screen biome preview viewpoints, and a live **Freeride Flow Score & Combo Multiplier (`x1–x5`)** displayed in the HUD and Finish Podium.
+
+---
+
+## What the v15 MOBILE + DESKTOP AAA pass fixed & polished
+
+1. **Zero-overlap Portrait & Landscape Mobile Layout (`styles.css`):** Fixed touch-button width crowding on narrow 360–390 px portrait phones (compact `66px` / `60px` steer pads + `68px` / `62px` action grid with comfortable center clearance), decluttered the top-right bar on touch devices so desktop HUD chips never collide with the timer, and fixed landscape phone (`<= 460px` height) start-screen top clipping.
+2. **Smooth Mobile Menu Scrolling & First-Touch Auto-Attach (`styles.css`, `src/main.js`):** Added `touch-action: pan-y` on `.start-layout` and `.overlay-card` so iOS Safari and Android Chrome scroll menus effortlessly while keeping the 3D canvas pinch/scroll locked; added automatic first-touch detection (`touchstart` / `pointerType === 'touch'`) so hybrid tablets/iPads with keyboards always activate touch controls on first finger tap; used `visualViewport` width/height for accurate mobile URL-bar resizing.
+3. **Complete Mobile Control Parity (`index.html`, `src/touch.js`, `src/main.js`):** Added **CAMERA (`CHEST` / `HELMET`)** and **JUMP BIOME (`01–04`)** directly inside the Pause Menu for phone players, unlocked Web Audio on any touch button press, added subtle guarded Android haptic vibration (`navigator.vibrate`), polite fullscreen entry on `DROP IN`, and hid `#touch-layer` cleanly on the Finish screen (`state-finish`).
+
+---
+
+## What the v16 PC + MOBILE CROSS-PLATFORM pass finalized
+
+1. **True Single-Build PC + Mobile Support (`src/main.js`, `src/touch.js`, `index.html`):** One deployment serves both Desktop PC and Mobile/Tablet seamlessly. Added a live **CONTROLS (`AUTO` / `PC` / `MOBILE`)** selector in both the Start Screen and Pause Menu (`localStorage` persisted), plus bidirectional auto-switching on hybrid touchscreen laptops (tapping the screen activates touch controls; pressing `W/A/S/D` or Arrow keys smoothly restores the full PC HUD with zero stuck touch overlay).
+2. **Cross-Platform Gamepad Support (`src/main.js`):** Added zero-GC W3C `navigator.getGamepads()` polling supporting Xbox, PlayStation, and Bluetooth controllers on both PC and Mobile (Left Stick/D-Pad steer & whip, RT/A pedal, LT/B brake, X/LB/RB boost, Y/A hop, Start pause).
+3. **Desktop PC HUD Spacing Polish (`index.html`):** Streamlined the bottom-left desktop keycap hint bar to the 8 core keys so it stays crisp and clear even on compact `1024px–1280px` laptop screens without approaching the radial speedometer.
