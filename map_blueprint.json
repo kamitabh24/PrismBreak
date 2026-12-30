@@ -1,0 +1,118 @@
+{
+  "game": "Apex Descent",
+  "version": "2.1",
+  "total_length_meters": 4239,
+  "total_elevation_drop_meters": 554,
+  "samples": 1400,
+  "terrain_architecture": {
+    "stitching": "Unified watertight cross-section BufferGeometry sharing exact seam vertices at u = ±halfW (zero floating terrain or gaps)",
+    "uv_mapping": "True 3D Euclidean arc-length along both longitudinal s and lateral cliff slope (zero vertical stretching on granite cliffs)",
+    "winding_order": "Verified upward-facing terrain normals (R x T = +Up) and inward-facing tunnel arch normals",
+    "biome_transitions": "25% and 68% seams are +/-66 m and +/-60 m strips built from the same getWorldPoint vertices; createBlendMaterial() mixes albedo, roughness map and normal map per vertex via an aBlend attribute (fbm-perturbed ragged edge, UV tile scale morphs between neighbours)"
+  },
+  "biomes": [
+    {
+      "id": 1,
+      "name": "GLACIER PEAK",
+      "range_pct": [
+        0,
+        25
+      ],
+      "trail_width_m": 5.7,
+      "textures": [
+        "snow_trail.jpg",
+        "snow_trail_n.jpg",
+        "snow_trail_r.jpg",
+        "snow_rock.jpg",
+        "snow_rock_n.jpg",
+        "snowy_spruce_tree.png"
+      ],
+      "features": [
+        "Steep left snow-dusted granite cliff",
+        "Right alpine snowbank & valley drop-off",
+        "3 snow kickers",
+        "360 distant snow-capped alpine peaks",
+        "cliff_rock.png outcrops + layered ledge boulders casting shadows"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "CANYON HIGHWAY",
+      "range_pct": [
+        25,
+        50
+      ],
+      "trail_width_m": 9.4,
+      "textures": [
+        "highway_road.jpg",
+        "highway_road_n.jpg",
+        "highway_road_r.jpg",
+        "canyon_rock.jpg",
+        "canyon_rock_n.jpg",
+        "chevron_sign.png",
+        "spruce_tree.png"
+      ],
+      "features": [
+        "2-lane cracked asphalt with double-yellow centerline",
+        "Towering stepped granite left cliff with seam boulders",
+        "Weathered W-beam metal guardrail & yellow/black corner chevrons",
+        "Recessed concrete tunnel entrance portal",
+        "cliff_rock.png outcrops + layered ledge boulders casting shadows"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "MOUNTAIN TUNNEL",
+      "range_pct": [
+        50,
+        68
+      ],
+      "trail_width_m": 9.4,
+      "textures": [
+        "tunnel_wall.jpg",
+        "tunnel_wall_n.jpg",
+        "highway_road.jpg"
+      ],
+      "lighting": "Dark interior charcoal fog (#131110), directional sun 0.06, discrete ceiling sodium fixtures every 28 m with 5 pooled moving PointLights (#ff9b38, intensity 48, range 40, decay 1.7), damp asphalt (roughness 0.44 / metalness 0.14), tunnel wall roughness 0.84, crisp bright daylight exit portal (toneMapped:false); zero yellow blowout",
+      "features": [
+        "Inward-facing arched semicircular concrete tube",
+        "Structural concrete arch ribs every 18m",
+        "Dynamic warm amber glow pulsing on MTB handlebars"
+      ]
+    },
+    {
+      "id": 4,
+      "name": "ROOT SINGLETRACK",
+      "range_pct": [
+        68,
+        100
+      ],
+      "trail_width_m": 4.1,
+      "textures": [
+        "forest_roots_trail.jpg",
+        "forest_roots_trail_n.jpg",
+        "forest_roots_trail_r.jpg",
+        "forest_floor.jpg",
+        "forest_floor_n.jpg",
+        "mossy_wood.jpg",
+        "spruce_tree.png",
+        "pine_sprite.png",
+        "forest_ferns.png",
+        "bush_sprite.png"
+      ],
+      "features": [
+        "Carved -0.24m U-trough muddy root trail",
+        "Grounded mossy forest banks on BOTH sides",
+        "Dense 3-plane crossed-quad Pacific Northwest spruce & fern canopy",
+        "Mossy fallen logs, 3 wooden kicker ramps, Valley Finish Arch",
+        "two fern/bush layers per side, far backdrop spruce layer 24-54 m out, mist (fog density 0.0066), denser mossy logs + deadfalls"
+      ]
+    }
+  ],
+  "lighting_and_shadows": {
+    "sun": "DirectionalLight ~64 deg elevation; shadowMap PCFSoftShadowMap, 2048x2048 over +/-44 m ortho box, follows the rider 17 m ahead with texel snapping",
+    "casters": "cliff terrain sides, boulders, cliff outcrops, logs, guardrail, chevrons, kickers, finish arch, all foliage instanced meshes (alpha-tested depth)",
+    "post": "RenderPass + UnrealBloomPass (threshold 1.08, strength 0.22); ACES tone mapping",
+    "horizon": "sky dome + 1500 m mountain ring (mountain_backdrop.png crop rows 205..440, -40..+260 m, fog:false, tinted 40% toward biome fog) + 2700 m valley disc at -60 m (82% fog tint)"
+  }
+}

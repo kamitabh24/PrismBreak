@@ -1,6 +1,6 @@
 MIT License
 
-Copyright (c) 2026 Amitabh Kumar
+Copyright (c) 2026 APEX DESCENT contributors
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -19,3 +19,13 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+---
+
+Bundled third-party code:
+- Three.js r160 (vendor/three.module.js, vendor/GLTFLoader.js,
+  vendor/BufferGeometryUtils.js) is MIT licensed, Copyright (c) 2010-2023
+  three.js authors. See vendor/THREE-LICENSE.txt.
+
+Art assets under assets/ (textures, sky, cockpit overlay) were supplied by the
+project owner and are not covered by the MIT license above.

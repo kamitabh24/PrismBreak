@@ -1,130 +1,112 @@
-/*
- * Ridge Runner - sound. Everything is synthesised with WebAudio: a two
- * oscillator engine that rises with speed, wind and tyre noise, and a few
- * UI beeps. Silent and harmless when audio is unavailable or locked.
- */
-(function (root) {
-  "use strict";
-  var AR = (root.AR = root.AR || {});
+export class BikeAudio {
+  constructor() {
+    this.ctx = null;
+    this.started = false;
+    this.hubTimer = 0;
+  }
 
-  var ctx = null, master = null, ready = false;
-  var osc1 = null, osc2 = null, engFilter = null, engGain = null;
-  var windGain = null, skidGain = null, noiseBuf = null;
+  init() {
+    if (this.started) return;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      this.ctx = new AC();
+      this.master = this.ctx.createGain();
+      this.master.gain.value = 0.28;
+      this.master.connect(this.ctx.destination);
 
-  function build() {
-    var AC = root.AudioContext || root.webkitAudioContext;
-    if (!AC) return false;
-    ctx = new AC();
-    master = ctx.createGain();
-    master.gain.value = 0.55;
-    master.connect(ctx.destination);
+      // Shared white-noise buffer for wind & knobby tire surface rumble
+      const bufSize = this.ctx.sampleRate * 2;
+      const buf = this.ctx.createBuffer(1, bufSize, this.ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < bufSize; i++) data[i] = Math.random() * 2 - 1;
 
-    // engine: saw + square through a low pass
-    engFilter = ctx.createBiquadFilter();
-    engFilter.type = "lowpass";
-    engFilter.frequency.value = 420;
-    engFilter.Q.value = 1.4;
-    engGain = ctx.createGain();
-    engGain.gain.value = 0;
-    osc1 = ctx.createOscillator();
-    osc1.type = "sawtooth";
-    osc1.frequency.value = 55;
-    osc2 = ctx.createOscillator();
-    osc2.type = "square";
-    osc2.frequency.value = 27.5;
-    osc1.connect(engFilter);
-    osc2.connect(engFilter);
-    engFilter.connect(engGain);
-    engGain.connect(master);
-    osc1.start();
-    osc2.start();
+      // 1) Rushing Alpine Wind
+      const windSrc = this.ctx.createBufferSource();
+      windSrc.buffer = buf;
+      windSrc.loop = true;
+      this.windFilter = this.ctx.createBiquadFilter();
+      this.windFilter.type = 'bandpass';
+      this.windFilter.frequency.value = 380;
+      this.windFilter.Q.value = 1.4;
+      this.windGain = this.ctx.createGain();
+      this.windGain.gain.value = 0.0;
+      windSrc.connect(this.windFilter).connect(this.windGain).connect(this.master);
+      windSrc.start();
 
-    // noise source shared by the wind and the skid
-    var len = ctx.sampleRate * 2;
-    noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
-    var d = noiseBuf.getChannelData(0);
-    for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
-    function noiseLayer(type, freq, q) {
-      var src = ctx.createBufferSource();
-      src.buffer = noiseBuf;
-      src.loop = true;
-      var f = ctx.createBiquadFilter();
-      f.type = type;
-      f.frequency.value = freq;
-      f.Q.value = q;
-      var g = ctx.createGain();
-      g.gain.value = 0;
-      src.connect(f);
-      f.connect(g);
-      g.connect(master);
-      src.start();
-      return g;
+      // 2) Knobby MTB Tire Rolling Surface Sound
+      const tireSrc = this.ctx.createBufferSource();
+      tireSrc.buffer = buf;
+      tireSrc.loop = true;
+      this.tireFilter = this.ctx.createBiquadFilter();
+      this.tireFilter.type = 'lowpass';
+      this.tireFilter.frequency.value = 320;
+      this.tireGain = this.ctx.createGain();
+      this.tireGain.gain.value = 0.0;
+      tireSrc.connect(this.tireFilter).connect(this.tireGain).connect(this.master);
+      tireSrc.start();
+
+      this.started = true;
+    } catch {
+      this.started = false;
     }
-    windGain = noiseLayer("lowpass", 1400, 0.4);
-    skidGain = noiseLayer("bandpass", 2400, 5.0);
-    ready = true;
-    return true;
   }
 
-  function tone(freq, dur, type, vol, slideTo) {
-    if (!ready) return;
-    var t = ctx.currentTime;
-    var o = ctx.createOscillator();
-    var g = ctx.createGain();
-    o.type = type || "sine";
-    o.frequency.setValueAtTime(freq, t);
-    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(vol || 0.15, t + 0.01);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g);
-    g.connect(master);
-    o.start(t);
-    o.stop(t + dur + 0.02);
+  resume() {
+    if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
   }
 
-  AR.Audio = {
-    /** Call from a user gesture (button click / keydown). */
-    unlock: function () {
-      if (!ctx) {
-        if (!build()) return;
+  playLandingThud(strength = 0.6) {
+    if (!this.started) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(115, now);
+    osc.frequency.exponentialRampToValueAtTime(36, now + 0.14);
+    g.gain.setValueAtTime(0.45 * strength, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+    osc.connect(g).connect(this.master);
+    osc.start(now);
+    osc.stop(now + 0.17);
+  }
+
+  _playHubClick(vol) {
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(1850, now);
+    osc.frequency.exponentialRampToValueAtTime(620, now + 0.012);
+    g.gain.setValueAtTime(vol, now);
+    g.gain.exponentialRampToValueAtTime(0.0008, now + 0.015);
+    osc.connect(g).connect(this.master);
+    osc.start(now);
+    osc.stop(now + 0.016);
+  }
+
+  update(dt, physics, biome) {
+    if (!this.started) return;
+    const now = this.ctx.currentTime;
+    const speedRatio = Math.min(1, physics.speed / 28.0);
+
+    // Wind rises quadratically with speed
+    this.windFilter.frequency.setTargetAtTime(260 + speedRatio * 980, now, 0.08);
+    this.windGain.gain.setTargetAtTime(speedRatio * speedRatio * 0.55, now, 0.08);
+
+    // Tire timbre varies by biome (snow crisp, asphalt tight hum, tunnel hollow resonance, roots crunchy)
+    const targetFreq = biome.id === 0 ? 520 : biome.id === 1 ? 240 : biome.id === 2 ? 360 : 680;
+    const targetGain = physics.grounded ? speedRatio * (biome.id === 3 ? 0.36 : 0.24) : 0.0;
+    this.tireFilter.frequency.setTargetAtTime(targetFreq + speedRatio * 240, now, 0.06);
+    this.tireGain.gain.setTargetAtTime(targetGain, now, 0.06);
+
+    // Iconic MTB freehub ratchet buzzing when coasting (not pedaling/tucking hard)
+    if (!physics.tucking && physics.speed > 5.0) {
+      const clicksPerSec = 10 + speedRatio * 26;
+      this.hubTimer += dt * clicksPerSec;
+      if (this.hubTimer >= 1.0) {
+        this.hubTimer -= 1.0;
+        this._playHubClick(0.055 * (0.5 + speedRatio * 0.5));
       }
-      if (ctx.state === "suspended") ctx.resume();
-    },
-    /** Per-frame engine update. speed01 0..1, slip01 0..1, on: engine audible. */
-    engine: function (speed01, throttle, slip01, on) {
-      if (!ready) return;
-      var t = ctx.currentTime;
-      var s = Math.max(0, Math.min(1, speed01));
-      var freq = 46 + s * 210 + throttle * 16;
-      osc1.frequency.setTargetAtTime(freq, t, 0.06);
-      osc2.frequency.setTargetAtTime(freq * 0.5, t, 0.06);
-      engFilter.frequency.setTargetAtTime(300 + s * 2300 + throttle * 500, t, 0.08);
-      engGain.gain.setTargetAtTime(on ? 0.028 + throttle * 0.05 + s * 0.03 : 0, t, 0.08);
-      windGain.gain.setTargetAtTime(on ? s * s * 0.075 : 0, t, 0.12);
-      skidGain.gain.setTargetAtTime(on ? Math.min(1, slip01) * 0.09 : 0, t, 0.05);
-    },
-    silence: function () {
-      if (!ready) return;
-      var t = ctx.currentTime;
-      engGain.gain.setTargetAtTime(0, t, 0.05);
-      windGain.gain.setTargetAtTime(0, t, 0.05);
-      skidGain.gain.setTargetAtTime(0, t, 0.05);
-    },
-    beep: function (freq, dur, vol) {
-      tone(freq || 660, dur || 0.12, "triangle", vol || 0.16);
-    },
-    thud: function () {
-      tone(150, 0.16, "square", 0.12, 60);
-    },
-    lap: function () {
-      tone(880, 0.12, "triangle", 0.16);
-      setTimeout(function () { tone(1320, 0.2, "triangle", 0.14); }, 110);
-    },
-    fanfare: function () {
-      tone(660, 0.14, "triangle", 0.16);
-      setTimeout(function () { tone(880, 0.14, "triangle", 0.16); }, 130);
-      setTimeout(function () { tone(1320, 0.34, "triangle", 0.18); }, 260);
-    },
-  };
-})(typeof window !== "undefined" ? window : globalThis);
+    }
+  }
+}

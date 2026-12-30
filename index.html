@@ -1,121 +1,139 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="cog-brand" content="none" />
-    <meta name="theme-color" content="#0d2338" />
-    <meta name="description" content="Ridge Runner, a 3D lakeside mountain pass driving game. Two laps, time attack, cruise or sport." />
-    <title>Ridge Runner - Mountain Pass Time Attack</title>
-    <link
-      rel="icon"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23132a44'/%3E%3Cpath d='M6 44l16-24 10 14 8-10 18 20z' fill='%23ff7a2f'/%3E%3Cpath d='M22 20l10 14 4-5-4 9-10-14z' fill='%23fff'/%3E%3Cpath d='M6 48h52v6H6z' fill='%233b3e42'/%3E%3C/svg%3E"
-    />
-    <link rel="preload" as="image" href="assets/tex/grass.jpg" crossorigin />
-    <link rel="preload" as="image" href="assets/tex/water_n.jpg" crossorigin />
-    <link rel="preload" as="image" href="assets/sky/dusk.jpg" crossorigin />
-    <link rel="stylesheet" href="styles.css" />
-  </head>
-  <body>
-    <div id="game">
-      <canvas id="scene" aria-label="3D mountain road driving game canvas"></canvas>
-      <div id="vignette" aria-hidden="true"></div>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>APEX DESCENT — 4-Biome Downhill MTB</title>
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "./vendor/three.module.js",
+      "three/addons/": "./vendor/addons/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
 
-      <div id="hud" class="is-hidden">
-        <div class="hud-top">
-          <div class="hud-col">
-            <div class="pill mode-pill"><span class="dot" aria-hidden="true"></span><span id="modeName">Cruise</span></div>
-            <div class="pill lap-pill"><span class="tag">LAP</span><b id="lapNum">1</b><span class="of">/ <span id="lapTotal">2</span></span></div>
-            <div class="pill time-pill" id="timePill"><span class="tag">TIME</span><b id="timeVal">0:00.0</b></div>
-            <div class="pill best-pill"><span class="tag">BEST</span><b id="bestVal">--</b></div>
-          </div>
+  <!-- Subtle edge vignette & dynamic tunnel warm wash (NO ugly white speed lines) -->
+  <div id="vignette-overlay"></div>
+  <div id="tunnel-glow-overlay"></div>
 
-          <div class="map-box">
-            <canvas id="minimap" width="180" height="164" aria-label="Minimap"></canvas>
-          </div>
-        </div>
+  <!-- First-Person GoPro MTB Handlebar Cockpit -->
+  <div id="cockpit-wrap" aria-hidden="true">
+    <img id="cockpit-img" src="assets/hud/mtb_pov_cockpit.png" alt="" draggable="false" />
+  </div>
 
-        <div class="hud-center">
-          <div class="progress" aria-hidden="true">
-            <span class="progress-fill" id="lapFill"></span>
-            <span class="tick t1"></span><span class="tick t2"></span><span class="tick t3"></span>
-            <span class="progress-dot" id="lapDot"></span>
-          </div>
-          <div class="delta" id="delta" aria-live="polite"></div>
-        </div>
-
-        <div class="hud-bottom">
-          <div class="speedo-box">
-            <canvas id="speedo" width="220" height="150" aria-label="Speedometer"></canvas>
-          </div>
-
-          <div class="hint" id="hint">C camera &middot; R reset &middot; Esc pause</div>
-
-          <div class="cam-pill" id="camName">Chase</div>
-        </div>
-
-        <div class="wrong-way" id="wrongWay" hidden>WRONG WAY</div>
+  <!-- Minimalist GoPro Action-Cam HUD -->
+  <div id="hud">
+    <div id="hud-top-left">
+      <div class="zone-pill">
+        <span id="zone-num">01</span>
+        <span id="zone-name">GLACIER PEAK</span>
       </div>
-
-      <div id="touch" class="touch" aria-hidden="true">
-        <div class="touch-left">
-          <button type="button" class="tbtn" data-key="left" aria-label="Steer left">&#9664;</button>
-          <button type="button" class="tbtn" data-key="right" aria-label="Steer right">&#9654;</button>
+      <div id="run-timer">00:00.0</div>
+      <div class="progress-wrap">
+        <div class="progress-track">
+          <div id="progress-fill"></div>
+          <span class="tick" style="left:25%"></span>
+          <span class="tick" style="left:50%"></span>
+          <span class="tick" style="left:68%"></span>
         </div>
-        <div class="touch-right">
-          <button type="button" class="tbtn tbtn-brake" data-key="brake" aria-label="Brake">BRAKE</button>
-          <button type="button" class="tbtn tbtn-gas" data-key="gas" aria-label="Accelerate">GAS</button>
+        <div class="progress-meta">
+          <span id="progress-pct">0% DESCENT</span>
+          <span>4.2 KM LINE</span>
         </div>
       </div>
-
-      <div id="countdown" class="countdown" aria-live="assertive">
-        <div class="cd-ring" id="cdRing" aria-hidden="true"></div>
-        <span class="cd-text" id="cdText"></span>
-      </div>
-
-      <div id="overlay" class="overlay is-loading">
-        <div class="panel loader" id="panel">
-          <p class="eyebrow" id="loadStage">Loading</p>
-          <h1 class="wordmark"><span class="w1">Ridge</span> <span class="w2">Runner</span></h1>
-          <p class="load-sub">After-rain dusk on a lakeside pass</p>
-          <div class="load-bar" id="loadBar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Loading progress">
-            <span class="load-fill" id="loadFill"></span>
-          </div>
-          <div class="load-meta">
-            <span class="load-step" id="loadStep">Waking the renderer</span>
-            <b class="load-pct" id="loadPct">0%</b>
-          </div>
-          <p class="load-tip" id="loadTip">Cold tyres, damp tarmac: steer before the apex, not at it.</p>
-        </div>
-      </div>
-
-      <a
-        class="credit"
-        id="creditLink"
-        data-url="https://www.linkedin.com/in/kamitabh/"
-        target="_blank"
-        rel="noopener noreferrer"
-        aria-label="Developed by Amitabh. Opens his LinkedIn profile in a new tab."
-      >
-        <span class="credit-in" aria-hidden="true">in</span>
-        Developed by <strong>Amitabh</strong>
-      </a>
     </div>
 
-    <script src="vendor/three.min.js"></script>
-    <script src="vendor/postfx.min.js"></script>
-    <script src="vendor/ez-tree.umd.js"></script>
-    <script src="src/util.js"></script>
-    <script src="src/path.js"></script>
-    <script src="src/terrain.js"></script>
-    <script src="src/sky.js"></script>
-    <script src="src/vehicle.js"></script>
-    <script src="src/world.js"></script>
-    <script src="src/car.js"></script>
-    <script src="src/audio.js"></script>
-    <script src="src/bloom.js"></script>
-    <script src="src/fx.js"></script>
-    <script src="src/hud.js"></script>
-    <script src="src/main.js"></script>
-  </body>
+    <div id="hud-top-right">
+      <div class="biome-jump-bar" title="Quick-jump to any biome (Keys 1-4)">
+        <button data-zone="0" class="active">1 GLACIER</button>
+        <button data-zone="1">2 CANYON</button>
+        <button data-zone="2">3 TUNNEL</button>
+        <button data-zone="3">4 FOREST</button>
+      </div>
+      <div id="fps-badge">60 FPS</div>
+    </div>
+
+    <div id="hud-center-toast"></div>
+
+    <div id="hud-bottom-right">
+      <div class="speed-readout">
+        <span id="speed-val">0</span>
+        <span class="speed-unit">KM/H</span>
+      </div>
+      <div class="stamina-row">
+        <span class="stamina-label">STAMINA</span>
+        <div class="stamina-track"><div id="stamina-fill"></div></div>
+      </div>
+      <div class="status-pills">
+        <span id="pill-tuck" class="pill">TUCK</span>
+        <span id="pill-boost" class="pill">BOOST</span>
+        <span id="pill-air" class="pill">AIR</span>
+      </div>
+    </div>
+
+    <div id="hud-controls-hint">
+      <span><b>W/↑</b> Tuck</span>
+      <span><b>A/D</b> Carve</span>
+      <span><b>S/↓</b> Brake</span>
+      <span><b>Space</b> Hop</span>
+      <span><b>Shift</b> Boost</span>
+      <span><b>1–4</b> Biomes</span>
+      <span><b>R</b> Reset</span>
+    </div>
+  </div>
+
+  <!-- Start Screen -->
+  <div id="overlay-start" class="screen-overlay visible">
+    <div class="overlay-card">
+      <div class="brand-tag">4-BIOME SEAMLESS DESCENT · 4.2 KM · 554 M DROP</div>
+      <h1>APEX DESCENT</h1>
+      <p class="subtitle">Glacier Snow Peak &rarr; Canyon Highway &rarr; Mountain Tunnel &rarr; Root Singletrack</p>
+      <div class="controls-grid">
+        <div><strong>W / &uarr;</strong> Aero Tuck &amp; Pedal</div>
+        <div><strong>A / D</strong> Lean &amp; Carve</div>
+        <div><strong>S / &darr;</strong> Hydraulic Brake</div>
+        <div><strong>Space</strong> Bunny Hop / Kicker</div>
+        <div><strong>Shift</strong> Sprint Burst</div>
+        <div><strong>1 – 4</strong> Jump to Any Biome</div>
+      </div>
+      <button id="btn-start" class="btn-primary">DROP IN</button>
+      <div id="best-run-line" class="best-line"></div>
+    </div>
+  </div>
+
+  <!-- Finish Screen -->
+  <div id="overlay-finish" class="screen-overlay">
+    <div class="overlay-card">
+      <div class="brand-tag">VALLEY FINISH ARCH REACHED</div>
+      <h1>RUN COMPLETE</h1>
+      <div class="stats-grid">
+        <div class="stat-box"><span class="stat-lbl">TIME</span><span id="fin-time" class="stat-val">00:00.0</span></div>
+        <div class="stat-box"><span class="stat-lbl">TOP SPEED</span><span id="fin-speed" class="stat-val">0 KM/H</span></div>
+        <div class="stat-box"><span class="stat-lbl">MAX AIRTIME</span><span id="fin-air" class="stat-val">0.0 s</span></div>
+        <div class="stat-box"><span class="stat-lbl">BEST TIME</span><span id="fin-best" class="stat-val">--:--.-</span></div>
+      </div>
+      <button id="btn-restart" class="btn-primary">RIDE AGAIN</button>
+    </div>
+  </div>
+
+  <!-- Pause Screen -->
+  <div id="overlay-pause" class="screen-overlay">
+    <div class="overlay-card small">
+      <h2>PAUSED</h2>
+      <p class="subtitle">Press Esc to resume or R to respawn at checkpoint</p>
+      <div class="btn-row">
+        <button id="btn-resume" class="btn-primary">RESUME</button>
+        <button id="btn-reset-top" class="btn-secondary">RESTART RUN</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
 </html>
