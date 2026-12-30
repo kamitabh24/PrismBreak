@@ -23,6 +23,13 @@ export class BikePhysics {
     this.lean = 0;
     this.landingDip = 0;
     this.shake = 0;
+    this.airPitch = 0;      // rad, + = nose up (player-controlled in the air)
+    this.airWhip = 0;       // rad, stylish mid-air whip controlled by A/D in air
+    this.maxAirWhip = 0;
+    this.closeCallCd = 0;
+    this.flowStreak = 0;
+    this.grade = 0;         // signed slope under the bike: + descending, - climbing
+    this.climbMinSpeed = 0; // signed slope conserved for the HUD climb indicator
     this.crashedTimer = 0;
     this.tucking = false;
     this.boosting = false;
@@ -42,10 +49,14 @@ export class BikePhysics {
     this.grounded = true;
     this.crashedTimer = 0;
     this.shake = 0.2;
+    this.airPitch = 0;
+    this.airWhip = 0;
+    this.maxAirWhip = 0;
+    this.closeCallCd = 0;
   }
 
   update(dt, input) {
-    const events = { landed: false, airTime: 0, newBiome: null, finished: false, bounced: false };
+    const events = { landed: false, airTime: 0, newBiome: null, finished: false, bounced: false, popped: false, perfect: false, launched: false, whipStomped: false, closeCall: false };
     if (this.finished) return events;
 
     const sample = this.track.sampleAtS(this.s);
@@ -57,9 +68,11 @@ export class BikePhysics {
       events.newBiome = biome;
     }
 
-    // Downhill gravity acceleration along actual spline slope (-tangent.y)
-    const slopeDown = Math.max(0.02, -sample.tangent.y);
+    // Gravity along the REAL spline slope (-tangent.y). Positive = descending,
+    // negative = CLIMBING: climbs bleed speed, crests feed it.
+    const slopeDown = -sample.tangent.y;
     const gravityAcc = 9.81 * slopeDown * 3.1;
+    this.grade = slopeDown;
 
     this.tucking = !!input.forward;
     this.braking = !!input.brake;
@@ -87,12 +100,19 @@ export class BikePhysics {
       acc -= 0.45 + (1.0 - biome.grip) * 0.9;
     }
 
-    this.speed = THREE.MathUtils.clamp(this.speed + acc * dt, 0, 29.5); // max ~106 km/h
+    // On a climb never stall dead: under jogging pace the rider hops off and
+    // runs the bike up the pinch instead of rolling backwards down the hill.
+    const minClimbSpeed = (slopeDown < -0.005 && this.grounded && !input.brake) ? 2.6 : 0;
+    this.climbMinSpeed = minClimbSpeed;
+    this.speed = THREE.MathUtils.clamp(this.speed + acc * dt, minClimbSpeed, 29.5); // max ~106 km/h
     const speedKmh = this.speed * 3.6;
     if (speedKmh > this.topSpeedKmh) this.topSpeedKmh = speedKmh;
 
-    // Steering & lean
-    const steerTarget = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+    // Steering & lean (steerAxis lets touch swipes steer proportionally;
+    // keyboard-only callers keep the plain -1 / 0 / +1 behaviour)
+    const steerTarget = (typeof input.steerAxis === 'number')
+      ? THREE.MathUtils.clamp(input.steerAxis, -1, 1)
+      : (input.right ? 1 : 0) - (input.left ? 1 : 0);
     const steerRate = this.grounded ? 7.5 : 2.8;
     this.steer = THREE.MathUtils.lerp(this.steer, steerTarget, Math.min(1, dt * steerRate));
     this.lean = THREE.MathUtils.lerp(this.lean, this.steer * Math.min(1, this.speed / 12), Math.min(1, dt * 6.5));
@@ -107,8 +127,15 @@ export class BikePhysics {
     this.s += this.speed * dt;
     this.u += this.vLat * dt;
 
+    if (this.closeCallCd > 0) this.closeCallCd = Math.max(0, this.closeCallCd - dt);
+
     // Keep rider safely inside walls / guardrails / forest banks with tactile bump feedback
     const maxU = sample.halfW + (biome.id === 2 ? 0.05 : 0.75);
+    if (this.grounded && this.closeCallCd <= 0 && this.speed > 17.5 && Math.abs(this.u) > sample.halfW - 0.35 && Math.abs(this.u) < maxU - 0.05 && Math.abs(this.steer) > 0.35) {
+      this.closeCallCd = 5.5;
+      this.stamina = Math.min(1, this.stamina + 0.14);
+      events.closeCall = true;
+    }
     if (Math.abs(this.u) > maxU) {
       const sign = Math.sign(this.u);
       this.u = sign * maxU;
@@ -126,36 +153,93 @@ export class BikePhysics {
 
     if (this.grounded) {
       this.height = surfaceH;
+
+      // ---- Crest launch: rollers and ridge tops ----------------------------
+      // Over a convex crest the trail bends away under the wheels faster than
+      // gravity can pull the bike down, so the bike flies. Same idea as a
+      // kicker lip, except here the lip is the mountain's own profile.
+      if (surfaceH <= 0.02 && this.speed > 10.0) {
+        const look = 1.6 + this.speed * 0.16;
+        const ahead = this.track.sampleAtS(this.s + look);
+        const dropAway = (-ahead.tangent.y) - slopeDown;
+        if (dropAway > 0.165) {
+          this.vY = Math.max(this.vY, Math.min(8.5, this.speed * dropAway * 0.9));
+          this.grounded = false;
+          this.airTime = 0;
+          this.airPitch = Math.min(0.30, 0.10 + this.speed * 0.007);
+          events.popped = true;
+          events.launched = true;
+          this.maxAirWhip = 0;
+        }
+      }
+
       // Launch automatically off kicker lips at speed, or manual bunny-hop (Space)
-      if (kInfo.kicker && kInfo.slope > 0.04 && this.speed > 9.0) {
+      if (this.grounded && kInfo.kicker && kInfo.slope > 0.04 && this.speed > 9.0) {
         this.vY = Math.max(this.vY, this.speed * kInfo.slope * 1.05);
       }
-      if (input.hop) {
+      if (this.grounded && input.hop) {
         this.vY = 5.4 + (kInfo.kicker ? 2.4 : 0);
         this.grounded = false;
         this.airTime = 0;
-      } else if (kInfo.kicker && this.s - kInfo.kicker.t * this.track.totalLength > kInfo.kicker.len * 0.86 && this.speed > 10.0) {
-        this.vY = Math.max(4.8, this.speed * 0.28);
+        this.airPitch = 0.26;   // ollie: front wheel pops up off the bars
+        this.maxAirWhip = 0;
+        events.launched = true;
+      } else if (this.grounded && kInfo.kicker && kInfo.progress > 0.86 && this.speed > 10.0) {
+        // Bigger ramps pop harder (k.pop), so the canyon mega-ramp really sends it.
+        const pop = kInfo.kicker.pop ?? 1.0;
+        this.vY = Math.max(4.8, this.speed * (0.255 + kInfo.kicker.height * 0.030) * pop);
         this.grounded = false;
         this.airTime = 0;
+        this.airPitch = Math.min(0.30, 0.14 + this.speed * 0.006);  // kicker lip pops the nose
+        this.maxAirWhip = 0;
+        events.launched = true;
       }
     } else {
       this.airTime += dt;
       this.vY -= 16.5 * dt; // crisp snappy MTB gravity
       this.height += this.vY * dt;
+      // Air control: W drops the nose, S brings the nose up (it also changes the
+      // camera pitch in the cockpit, so you can level the bike for a landing).
+      const pitchCmd = (input.brake ? 1 : 0) - (input.forward ? 1 : 0);
+      this.airPitch = THREE.MathUtils.lerp(this.airPitch, pitchCmd * 0.42, Math.min(1, dt * 3.4));
+      // Stylish MTB mid-air whip: carving A/D in the air kicks the bar & tail sideways
+      const whipTarget = steerTarget * 0.52;
+      this.airWhip = THREE.MathUtils.lerp(this.airWhip, whipTarget, Math.min(1, dt * 4.5));
+      if (Math.abs(this.airWhip) > this.maxAirWhip) this.maxAirWhip = Math.abs(this.airWhip);
       if (this.height <= surfaceH) {
         this.height = surfaceH;
         this.grounded = true;
-        this.landingDip = Math.min(1.0, Math.abs(this.vY) / 11.0);
+        // Landing on the backside of a roller / steep downslope is smooth;
+        // casing a flat or an upslope hits hard and scrubs speed.
+        const landSlope = -this.track.sampleAtS(this.s).tangent.y; // + downslope
+        const clean = THREE.MathUtils.clamp(landSlope / 0.24, 0, 1);
+        const impact = Math.min(1.0, Math.abs(this.vY) / 11.0);
+        this.landingDip = Math.min(1.0, impact * (1.0 - clean * 0.5));
         this.shake = Math.min(1.0, this.shake + this.landingDip * 0.55);
         if (this.airTime > 0.35) {
           events.landed = true;
           events.airTime = this.airTime;
+          events.perfect = clean > 0.55 && impact > 0.28;
           this.lastAirTime = this.airTime;
           if (this.airTime > this.maxAirTime) this.maxAirTime = this.airTime;
+          // Stomping a jump recharges the sprint a little; a clean, long air is
+          // worth the most.
+          const whipped = this.maxAirWhip > 0.30 && this.airTime > 0.55;
+          if (whipped) events.whipStomped = true;
+          this.flowStreak = events.perfect ? this.flowStreak + 1 : 0;
+          this.stamina = Math.min(1, this.stamina + 0.08 + this.airTime * (events.perfect ? 0.24 : 0.12) + (whipped ? 0.16 : 0));
+          // Casing penalty: hard hits on flat / uphill ground scrub speed.
+          const caseLoss = THREE.MathUtils.clamp((impact - 0.25) * 0.32, 0, 0.16) * (1.0 - clean * 0.85);
+          this.speed *= (1.0 - caseLoss);
         }
         this.vY = 0;
       }
+    }
+
+    // On the ground the bike settles back to neutral pitch
+    if (this.grounded) {
+      this.airPitch = THREE.MathUtils.lerp(this.airPitch, 0, Math.min(1, dt * 10));
+      this.airWhip = THREE.MathUtils.lerp(this.airWhip, 0, Math.min(1, dt * 12));
     }
 
     // Decay landing dip & impact shake

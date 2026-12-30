@@ -1,8 +1,8 @@
 {
   "name": "apex-descent",
-  "version": "2.1.0",
+  "version": "11.0.0",
   "private": true,
-  "description": "APEX DESCENT v2 - first-person GoPro-POV 4-biome downhill mountain biking game (4.2 km line, unified stitched terrain, PBR maps, real-time shadows) built with Three.js r168 ES modules.",
+  "description": "APEX DESCENT v11 ULTRA-REALISM EDITION - photorealistic 4-biome GoPro-POV downhill MTB game with physical height-stratified Mie sun-inscatter fog, flat mirror rainwater puddles, glacial snow crystal glints, backlit foliage subsurface translucency & root contact AO, animated canyon waterfall & creek water shaders, drifting valley clouds, soaring eagles, grounded bike jump shadow, live stem GPS OLED telemetry & Fox Kashima sag O-ring.",
   "type": "module",
   "scripts": {
     "dev": "node scripts/serve.mjs",

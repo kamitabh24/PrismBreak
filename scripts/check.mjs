@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// APEX DESCENT v2 project self-check (no test framework): `npm test`
+// APEX DESCENT project self-check (no test framework): `npm test`
 //   1. syntax-check every JS module
 //   2. every asset referenced by the source exists on disk
 //   3. every DOM id the code uses exists in index.html
@@ -18,7 +18,7 @@ const ok = (msg) => console.log(`  ok   ${msg}`);
 const bad = (msg) => { failures++; console.error(`  FAIL ${msg}`); };
 const check = (name, pass, info = '') => (pass ? ok(`${name}${info ? ' (' + info + ')' : ''}`) : bad(`${name}${info ? ' (' + info + ')' : ''}`));
 
-console.log('\nAPEX DESCENT v2 project check\n');
+console.log('\nAPEX DESCENT project check\n');
 
 // 1. syntax -------------------------------------------------------------------
 const jsFiles = [];
@@ -116,8 +116,82 @@ const deComment = (t) => t
 const codeNoComments = [html, css, ...Object.values(srcText)].map(deComment);
 check('no radial speed-line overlay in markup/styles/code',
   !codeNoComments.some((t) => /speed[-_ ]?lines?|speedlines|motion[-_ ]?lines?|radial[-_ ]?streak|conic-gradient/i.test(t)));
-check('no post-process speed/vignette FX pass (only RenderPass + bloom)',
-  !/ShaderPass|FilmPass|AfterimagePass/.test(mainJs) && /UnrealBloomPass/.test(mainJs));
+check('one custom grade pass after HDR bloom (no speed-line / afterimage FX passes)',
+  !/ShaderPass|FilmPass|AfterimagePass/.test(mainJs) && /UnrealBloomPass/.test(mainJs)
+  && /new GradePass\(\)/.test(mainJs) && /class GradePass extends Pass/.test(srcText['grade.js'] || '')
+  && /linearToSRGB\(apexACES/.test(srcText['grade.js'] || ''));
+check('cockpit is a 3D viewmodel rig parented to the camera (no flat PNG overlay)',
+  /class GoProCockpit/.test(srcText['cockpit.js'] || '') && /this\.camera\.add\(rig\)/.test(srcText['cockpit.js'] || '')
+  && !/cockpit-img|mtb_pov_cockpit|cockpit-wrap/.test(html + css + mainJs));
+check('cockpit steering rotates the bar about the head-tube axis + arm IK',
+  /steerGroup\.rotation\.y\s*=\s*this\.steerAngle/.test(srcText['cockpit.js'] || '') && /solveTwoBone/.test(srcText['cockpit.js'] || '')
+  && /levers\[0\]\.rotation\.y\s*=\s*-squeeze/.test(srcText['cockpit.js'] || ''));
+check('sky PMREM environment feeds PBR reflections',
+  /PMREMGenerator/.test(mainJs) && /scene\.environment\s*=/.test(mainJs) && /environmentIntensity/.test(mainJs));
+check('air pitch control on jumps (W nose down / S nose up)',
+  /airPitch/.test(srcText['physics.js'] || '') && /pitchCmd/.test(srcText['physics.js'] || ''));
+// ---- v5: terrain fun (uphill pinches, rollers, crest launches, shared ramps) ----
+const physJs = srcText['physics.js'] || '';
+check('physics reads the real spline slope (climbs slow the bike, no 0.02 floor)',
+  /const slopeDown = -sample\.tangent\.y;/.test(physJs) && !/Math\.max\(0\.02,/.test(physJs));
+check('crest launch: the line\'s own vertical curvature pops the bike into the air',
+  /Crest launch/.test(physJs) && /dropAway/.test(physJs) && /events\.popped = true/.test(physJs));
+check('clean landing on a downslope, casing a flat scrubs speed',
+  /landSlope/.test(physJs) && /events\.perfect/.test(physJs) && /caseLoss/.test(physJs));
+check('climbs never stall: jogging-speed floor + rider push on a pinch',
+  /minClimbSpeed/.test(physJs) && /slopeDown < -0\.0[0-9]+/.test(physJs));
+check('kicker profile shared by physics and the world mesh (mesh == physics)',
+  /export function kickerProfile/.test(trackJs) && /kickerProfile\(k,/.test(worldJs) && /progress > 0\.86/.test(physJs));
+check('kicker ramps fall to trail level at their edges (lateral mask, no floating slabs)',
+  /KICKER_EDGE_W/.test(worldJs) && /KICKER_HALF_W/.test(worldJs) && /smoothstep\(KICKER_HALF_W, KICKER_EDGE_W/.test(worldJs));
+check('ramp lip stripe + HUD grade readout',
+  /lipMat/.test(worldJs) && /id="grade-val"/.test(html) && /grade-val/.test(srcText['hud.js'] || '') && /physics\.grade/.test(srcText['hud.js'] || ''));
+// ---- v4: mobile support + credits + realism extras ---------------------------
+check('quality tiers: detectQuality + pixel budget + MSAA composer buffer + adaptive resolution',
+  /import \{ detectQuality, pixelRatioFor \} from '\.\/quality\.js'/.test(mainJs)
+  && /samples:\s*this\.quality\.msaa/.test(mainJs) && /_adaptResolution\(dt\)/.test(mainJs)
+  && /presets|PRESETS|dprCap/.test(srcText['quality.js'] || '') && /tier/.test(mainJs));
+check('mobile: touch UI in markup (steer, brake, hop, boost, tuck, pause, rotate hint)',
+  /id="touch-layer"/.test(html) && ['left', 'right', 'brake', 'hop', 'boost', 'tuck'].every((a) => new RegExp(`data-touch="${a}"`).test(html))
+  && /id="btn-pause-touch"/.test(html) && /id="rotate-hint"/.test(html)
+  && /class TouchControls/.test(srcText['touch.js'] || '') && /touchControls\.attach\(\)/.test(mainJs));
+check('mobile: swipe steering + flick-to-hop + analog steer axis into physics',
+  /pointermove/.test(srcText['touch.js'] || '') && /input\.hop = true/.test(srcText['touch.js'] || '')
+  && /steerAxis/.test(srcText['touch.js'] || '') && /steerAxis/.test(srcText['physics.js'] || ''));
+check('mobile: touch styles only shown on touch devices (body.has-touch), safe-area insets',
+  /body\.has-touch #touch-layer/.test(css) && /env\(safe-area-inset-left\)/.test(css) && /touch-action:\s*none/.test(css));
+check('mobile: viewport-fit cover + web manifest + resize/orientation handling',
+  /viewport-fit=cover/.test(html) && /rel="manifest"/.test(html) && existsSync(path.join(ROOT, 'manifest.webmanifest'))
+  && /orientationchange/.test(mainJs) && /visualViewport/.test(mainJs));
+check('credits: Developed by Amitabh Kumar linked to LinkedIn in every overlay',
+  (html.match(/Developed by <a href="https:\/\/www\.linkedin\.com\/in\/kamitabh\/" target="_blank" rel="noopener noreferrer">Amitabh Kumar<\/a>/g) || []).length >= 3
+  && /<meta name="author" content="Amitabh Kumar"/.test(html));
+check('realism pass: eye adaptation, bounce fill, 16x anisotropy, dithered 8-bit output',
+  /_eyeExp/.test(mainJs) && /bounceLight/.test(mainJs) && /_applyAnisotropy/.test(mainJs) && /d1 - d2\) \/ 255\.0/.test(srcText['grade.js'] || ''));
+// ---- v6: ultra-real colour grading (camera pipeline inside the one GradePass) ----
+const gradeJs = srcText['grade.js'] || '';
+check('grade: linear-space white balance before the filmic tone map (not a display-space guess)',
+  /hdr\.r \*= 1\.0 \+ 0\.105 \* uTemp/.test(gradeJs) && /hdr\.b \*= 1\.0 - 0\.145 \* uTemp/.test(gradeJs)
+  && gradeJs.indexOf('uTemp') < gradeJs.indexOf('linearToSRGB(apexACES'));
+check('grade: micro-contrast (luma high-pass) + halation (warm highlight bleed)',
+  /uSharpen/.test(gradeJs) && /float hp = dot\(hdr - blur, LUMA\)/.test(gradeJs)
+  && /uHalation/.test(gradeJs) && /clamp\(s1 - 0\.55/.test(gradeJs) && /uSharpen\.value = sharpen/.test(mainJs));
+check('grade: vibrance + three-way split toning (shadow / mid / highlight)',
+  /uVibrance/.test(gradeJs) && /mix\(vec3\(luma0\), col, vib\)/.test(gradeJs)
+  && /uMidTint/.test(gradeJs) && /midW/.test(gradeJs) && /g\.uMidTint\.value\.setRGB/.test(mainJs)
+  && /g\.uVibrance\.value = vibrance/.test(mainJs));
+check('grade: clip-free filmic S-curve anchored at 0 and 1',
+  /float sAmt = clamp\(\(uContrast - 1\.0\) \* 2\.6 \+ uFilmic/.test(gradeJs)
+  && /vec3 sCol = col \* col \* \(3\.0 - 2\.0 \* col\)/.test(gradeJs) && /hdr\.r \*= 1\.0 \+ 0\.105/.test(gradeJs));
+check('grade: lens barrel distortion with sensor crop (never samples outside the frame)',
+  /float rn = sqrt\(r2 \* 0\.5\)/.test(gradeJs) && /vec2 duv = 0\.5 \+ c \* \(1\.0 - uDistort \* \(1\.0 - rn \* rn\)\)/.test(gradeJs));
+check('grade: gaussian (two-hash) sensor grain, still shadow-weighted',
+  /\(g1 \+ g2 - 1\.0\) \* uGrain \* \(1\.0 - luma2 \* 0\.75\)/.test(gradeJs));
+check('grade: per-biome recipes carry the new parameters',
+  ['vibrance', 'filmic', 'sharpen', 'halation', 'distort', 'mTint'].every((k) => (mainJs.match(new RegExp(`\\b${k}`, 'g')) || []).length >= 4)
+  && (mainJs.match(/mTint: \[/g) || []).length === 4);
+check('grade QA hook: debugGrade overrides single uniforms for A/B testing',
+  /this\.debugGrade = null/.test(mainJs) && /if \(this\.debugGrade\)/.test(mainJs));
 const alphaTests = (worldJs.match(/alphaTest:\s*0\.45/g) || []).length;
 const transpFalse = (worldJs.match(/transparent:\s*false/g) || []).length;
 const depthWriteTrue = (worldJs.match(/depthWrite:\s*true/g) || []).length;
@@ -141,7 +215,16 @@ try {
   const track = new DownhillTrack();
   check('line length ~4.2 km', track.totalLength > 4000 && track.totalLength < 4400, track.totalLength.toFixed(1) + ' m');
   check('4 biome bands at 25 / 50 / 68 %', BIOMES.map((b) => `${b.startT}-${b.endT}`).join(' ') === '0-0.25 0.25-0.5 0.5-0.68 0.68-1');
-  check('six kickers (3 snow + 3 wooden)', track.kickers.length === 6 && track.kickers.filter((k) => k.style === 'snow').length === 3);
+  const snowK = track.kickers.filter((k) => k.style === 'snow').length;
+  check('19 kicker ramps (5 snow + 14 timber)', track.kickers.length === 19 && snowK === 5 && track.kickers.filter((k) => k.style === 'wood').length === 14);
+  let badRamp = 0;
+  for (const k of track.kickers) {
+    const sEnd = k.t * track.totalLength + k.len;
+    // the ramp must sit on descending ground and its landing zone must be descending too
+    if (track.sampleAtS(k.t * track.totalLength - 1).tangent.y > 0.02) badRamp++;
+    if (track.sampleAtS(sEnd + 18).tangent.y > 0.005 || track.sampleAtS(sEnd + 35).tangent.y > 0.005) badRamp++;
+  }
+  check('every kicker stands on a descent and lands on the backside (never on a climb)', badRamp === 0, `${badRamp} bad`);
   let maxCurv = 0, bad2 = 0;
   for (const s of track.samples) {
     if (![s.pos.x, s.pos.y, s.pos.z, s.curvature, s.halfW, s.bank].every(Number.isFinite)) bad2++;
@@ -150,7 +233,19 @@ try {
   check('samples finite', bad2 === 0);
   check('curvature bounded (R >= 90 m so every sweep is rideable wide)', maxCurv < 1 / 90, 'Rmin ' + (1 / maxCurv).toFixed(0) + ' m');
   const drop = track.samples[0].pos.y - track.samples[track.sampleCount].pos.y;
-  check('one continuous descent (500-600 m drop)', drop > 500 && drop < 600, drop.toFixed(0) + ' m');
+  check('net drop is 555 m across one authored elevation profile', drop > 545 && drop < 565, drop.toFixed(1) + ' m');
+  // real climbing: stretches steeper than 5 % uphill, peaks past 8 %
+  let climbSamples = 0, maxClimb = 0, crested = 0;
+  for (const sm of track.samples) {
+    if (sm.tangent.y > 0.05) climbSamples++;
+    maxClimb = Math.max(maxClimb, sm.tangent.y);
+  }
+  for (let i = 0; i + 4 <= track.sampleCount; i++) {
+    if (track.samples[i].tangent.y - track.samples[i + 4].tangent.y > 0.14) crested++;
+  }
+  const climbMetres = climbSamples * (track.totalLength / (track.sampleCount + 1));
+  check('uphill sections exist (>= 400 m above 5 % grade, peaks >= 8 %)', climbMetres > 400 && maxClimb > 0.08, `${climbMetres.toFixed(0)} m climbing, peak ${(maxClimb * 100).toFixed(1)} %`);
+  check('convex crests exist for automatic launches', crested >= 10, `${crested} crest samples`);
 
   // watertight seam: height offset is continuous across the road edge
   let seamJump = 0, nanProfile = 0;
@@ -169,12 +264,13 @@ try {
   const ph = new BikePhysics(track);
   ph.reset(0);
   const dt = 1 / 120;
-  let t = 0, landed = 0, bounced = 0, maxAir = 0, maxU = 0, splits = [0, 0, 0, 0];
+  let t = 0, landed = 0, bounced = 0, maxAir = 0, maxU = 0, popped = 0, perfect = 0, splits = [0, 0, 0, 0];
   while (!ph.finished && t < 400) {
     const cmd = -(ph.u * 0.6 + ph.vLat * 0.26);
     const ev = ph.update(dt, { forward: true, brake: false, left: cmd < -0.08, right: cmd > 0.08, boost: false, hop: false });
     if (ev.bounced) bounced++;
-    if (ev.landed) { landed++; maxAir = Math.max(maxAir, ev.airTime); }
+    if (ev.popped) popped++;
+    if (ev.landed) { landed++; maxAir = Math.max(maxAir, ev.airTime); if (ev.perfect) perfect++; }
     maxU = Math.max(maxU, Math.abs(ph.u));
     splits[track.getBiomeAt(ph.s / track.totalLength).id] += dt;
     t += dt;
@@ -183,8 +279,38 @@ try {
   check('finish time 120-175 s', t > 120 && t < 175, t.toFixed(1) + ' s');
   check('spends time in all four biomes', splits.every((v) => v > 10), splits.map((v) => v.toFixed(0)).join('/') + ' s');
   check('top speed 90-106 km/h (never above the 29.5 m/s cap)', ph.topSpeedKmh > 90 && ph.topSpeedKmh <= 29.5 * 3.6 + 0.01, ph.topSpeedKmh.toFixed(1) + ' km/h');
-  check('kickers launch the bike (>= 5 landings, max air > 0.9 s)', landed >= 5 && maxAir > 0.9, `${landed} landings, ${maxAir.toFixed(2)} s`);
+  check('kickers launch the bike (>= 12 landings, max air > 1.0 s)', landed >= 12 && maxAir > 1.0, `${landed} landings, ${maxAir.toFixed(2)} s`);
+  check('crests launch the bike by themselves (>= 3 automatic pops)', popped >= 3, `${popped} pops`);
+  check('most landings are clean downslope stomps (>= 80 %)', perfect / Math.max(1, landed) >= 0.8, `${perfect}/${landed}`);
   check('holds the line without wall bounces', bounced === 0 && maxU < 0.6, `max |u| ${maxU.toFixed(2)} m`);
+
+  // climbs bleed speed: no pedalling up THE WALL (canyon, ~1.36-1.46 km)
+  {
+    const c = new BikePhysics(track);
+    c.reset(0.318);
+    c.speed = 26;
+    let started = false, vStart = 0, vEnd = 0, gradeMin = 0;
+    for (let i = 0; i < 120 * 10; i++) {
+      c.update(dt, { forward: false, brake: false, left: false, right: false, boost: false, hop: false });
+      gradeMin = Math.min(gradeMin, c.grade);
+      if (!started && c.s >= 0.322 * track.totalLength) { started = true; vStart = c.speed; }
+      if (started && c.s >= 0.338 * track.totalLength) { vEnd = c.speed; break; }
+    }
+    check('climbs bleed speed (no pedalling on the canyon wall)', vEnd < vStart - 1.5 && gradeMin < -0.05, `${(vStart * 3.6).toFixed(0)} -> ${(vEnd * 3.6).toFixed(0)} km/h, grade ${(gradeMin * 100).toFixed(1)} %`);
+  }
+  // a crawling rider runs the bike up the pinch instead of stalling
+  {
+    const d = new BikePhysics(track);
+    d.reset(0.322);
+    d.speed = 5;
+    let minV = 99, reached = false;
+    for (let i = 0; i < 120 * 60; i++) {
+      d.update(dt, { forward: false, brake: false, left: false, right: false, boost: false, hop: false });
+      if (d.s > 0.322 * track.totalLength + 10) minV = Math.min(minV, d.speed);
+      if (d.s > 0.343 * track.totalLength) { reached = true; break; }
+    }
+    check('uphill pinch never stalls the rider (jogging floor 2.6 m/s, keeps moving)', reached && minV >= 2.5, `min ${minV.toFixed(2)} m/s`);
+  }
 
   // bunny hop: Space on flat snow at 15 m/s
   {

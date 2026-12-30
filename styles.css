@@ -22,48 +22,6 @@ html, body {
   display: block;
 }
 
-#vignette-overlay {
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  background: radial-gradient(ellipse at center, rgba(0,0,0,0) 58%, rgba(8,11,16,0.52) 100%);
-  z-index: 5;
-}
-
-#tunnel-glow-overlay {
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  opacity: 0;
-  background: radial-gradient(circle at 50% 25%, rgba(255, 168, 72, 0.22) 0%, rgba(255, 120, 30, 0.04) 48%, rgba(0, 0, 0, 0.35) 100%);
-  transition: opacity 0.12s linear;
-  z-index: 6;
-}
-
-/* GoPro Handlebar Cockpit — positioned lower so the trail & curves have wide visibility */
-#cockpit-wrap {
-  position: fixed;
-  left: -4vw;
-  width: 108vw;
-  bottom: -10vh;
-  height: 92vh;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  pointer-events: none;
-  z-index: 10;
-  will-change: transform, filter;
-  transform-origin: 50% 92%;
-}
-
-#cockpit-img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center bottom;
-  filter: drop-shadow(0 8px 18px rgba(0,0,0,0.45));
-}
-
 /* HUD */
 #hud {
   position: fixed;
@@ -85,9 +43,9 @@ html, body {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  background: rgba(12, 16, 22, 0.62);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  backdrop-filter: blur(8px);
+  background: rgba(10, 14, 21, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
   padding: 5px 11px;
   border-radius: 6px;
   font-size: 11px;
@@ -122,7 +80,10 @@ html, body {
 
 #progress-fill {
   height: 100%;
-  width: 0%;
+  width: 100%;
+  transform-origin: left center;
+  transform: scaleX(0);
+  will-change: transform;
   border-radius: 99px;
   background: linear-gradient(90deg, #ff9944, #ff5f2e);
   box-shadow: 0 0 8px rgba(255, 136, 56, 0.7);
@@ -161,9 +122,9 @@ html, body {
 .biome-jump-bar {
   display: flex;
   gap: 4px;
-  background: rgba(12, 16, 22, 0.58);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  backdrop-filter: blur(8px);
+  background: rgba(10, 14, 21, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
   padding: 4px;
   border-radius: 8px;
 }
@@ -205,25 +166,27 @@ html, body {
 /* Center Toast */
 #hud-center-toast {
   position: absolute;
-  top: 16%;
+  top: 13%;
   left: 50%;
-  transform: translateX(-50%) scale(0.95);
-  background: rgba(14, 18, 24, 0.72);
-  border: 1px solid rgba(255, 152, 67, 0.5);
-  backdrop-filter: blur(8px);
-  padding: 8px 18px;
-  border-radius: 8px;
-  font-size: 14px;
-  font-weight: 800;
-  letter-spacing: 0.12em;
+  transform: translateX(-50%) skewX(-8deg) scale(0.95);
+  background: linear-gradient(95deg, rgba(235, 36, 118, 0.90), rgba(255, 108, 38, 0.92));
+  border: 1px solid rgba(255, 224, 210, 0.45);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+  will-change: transform, opacity;
+  padding: 8px 22px;
+  border-radius: 4px;
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.13em;
   color: #fff;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
   opacity: 0;
-  transition: opacity 0.22s ease, transform 0.22s ease;
+  transition: opacity 0.20s ease, transform 0.20s ease;
 }
 
 #hud-center-toast.show {
   opacity: 1;
-  transform: translateX(-50%) scale(1);
+  transform: translateX(-50%) skewX(-8deg) scale(1);
 }
 
 /* Bottom-Right Speed & Stamina */
@@ -259,6 +222,30 @@ html, body {
   color: rgba(240, 244, 248, 0.82);
 }
 
+.grade-val {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  font-variant-numeric: tabular-nums;
+  padding: 2px 8px;
+  border-radius: 5px;
+  background: rgba(12, 16, 22, 0.5);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: rgba(232, 240, 248, 0.82);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+}
+
+.grade-val.climb {
+  color: #ffd166;
+  border-color: rgba(255, 173, 51, 0.75);
+  background: rgba(64, 32, 4, 0.62);
+}
+
+.grade-val.steep {
+  color: #ff9a52;
+  border-color: rgba(255, 138, 61, 0.6);
+}
+
 .stamina-row {
   display: flex;
   align-items: center;
@@ -284,6 +271,9 @@ html, body {
 #stamina-fill {
   height: 100%;
   width: 100%;
+  transform-origin: left center;
+  transform: scaleX(1);
+  will-change: transform;
   background: linear-gradient(90deg, #3fd1a8, #7cf0ca);
   border-radius: 99px;
 }
@@ -317,11 +307,11 @@ html, body {
   bottom: 20px;
   left: 24px;
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  white-space: nowrap;
   gap: 10px;
-  background: rgba(10, 14, 20, 0.52);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  backdrop-filter: blur(6px);
+  background: rgba(10, 14, 21, 0.74);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   padding: 6px 12px;
   border-radius: 8px;
   font-size: 11px;
@@ -369,6 +359,13 @@ html, body {
   letter-spacing: 0.14em;
   color: #ff8c38;
   margin-bottom: 10px;
+}
+
+.brand-tag-sub {
+  font-size: 9.5px;
+  letter-spacing: 0.16em;
+  color: rgba(255, 186, 128, 0.7);
+  margin-bottom: 6px;
 }
 
 .overlay-card h1 {
@@ -479,5 +476,268 @@ html, body {
 
 @media (max-width: 720px) {
   #hud-controls-hint, .biome-jump-bar { display: none; }
-  #cockpit-wrap { bottom: -6vh; }
+}
+
+/* =====================================================================
+   Mobile support: responsive HUD, touch controls, safe areas, credits
+   ===================================================================== */
+
+html, body {
+  touch-action: none;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+}
+
+#game-canvas {
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+/* Safe-area aware HUD corners (notched phones in landscape) */
+#hud-top-left  { top: max(20px, env(safe-area-inset-top)); left: max(24px, env(safe-area-inset-left)); }
+#hud-top-right { top: max(20px, env(safe-area-inset-top)); right: max(24px, env(safe-area-inset-right)); }
+#hud-bottom-right { bottom: max(24px, env(safe-area-inset-bottom)); right: max(28px, env(safe-area-inset-right)); }
+#hud-controls-hint { bottom: max(20px, env(safe-area-inset-bottom)); left: max(24px, env(safe-area-inset-left)); }
+
+/* Credits */
+.credit-line {
+  margin-top: 14px;
+  font-size: 12px;
+  letter-spacing: 0.03em;
+  color: rgba(205, 220, 235, 0.72);
+}
+.credit-line a {
+  color: #ffb066;
+  font-weight: 800;
+  text-decoration: none;
+  border-bottom: 1px solid rgba(255, 176, 102, 0.45);
+  touch-action: manipulation;
+}
+.credit-line a:hover { color: #ffd0a0; }
+
+/* Desktop / touch only switches */
+.only-touch { display: none; }
+body.has-touch .only-touch { display: inline; }
+body.has-touch .only-desktop { display: none; }
+body.has-touch .controls-desktop { display: none; }
+body:not(.has-touch) .controls-touch { display: none; }
+
+/* ---- Touch layer ---------------------------------------------------- */
+#touch-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: none;
+  pointer-events: none;
+}
+body.has-touch #touch-layer { display: block; }
+body.has-touch.paused #touch-layer { display: none; }
+body.has-touch #hud-controls-hint { display: none; }
+
+.tbtn {
+  pointer-events: auto;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  color: #f4f8fc;
+  font-family: inherit;
+  font-weight: 800;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(10, 14, 21, 0.58);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  transition: background 0.08s, transform 0.08s, border-color 0.08s;
+}
+.tbtn.pressed {
+  background: rgba(255, 128, 42, 0.62);
+  border-color: rgba(255, 200, 150, 0.9);
+  transform: scale(0.95);
+}
+
+#touch-steer {
+  position: absolute;
+  left: max(16px, env(safe-area-inset-left));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  display: flex;
+  gap: 14px;
+}
+.tbtn.round {
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  font-size: 26px;
+  line-height: 1;
+  padding: 0;
+}
+
+#touch-actions {
+  position: absolute;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  display: grid;
+  grid-template-columns: repeat(2, minmax(74px, 86px));
+  gap: 10px;
+}
+.tbtn.act {
+  height: 52px;
+  border-radius: 14px;
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  padding: 0 6px;
+}
+.tbtn.hop {
+  background: rgba(255, 122, 40, 0.55);
+  border-color: rgba(255, 190, 140, 0.85);
+}
+
+/* Pause button: only on touch devices */
+#btn-pause-touch {
+  display: none;
+  width: 38px;
+  height: 34px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(12, 16, 22, 0.58);
+  color: #e8f0f8;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  touch-action: manipulation;
+}
+body.has-touch #btn-pause-touch { display: block; }
+
+/* Rotate hint (portrait touch only, fades out after a few seconds) */
+#rotate-hint {
+  position: absolute;
+  top: max(10px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translate(-50%, -140%);
+  background: rgba(12, 16, 22, 0.82);
+  border: 1px solid rgba(255, 152, 67, 0.55);
+  color: #f4f8fc;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  padding: 7px 14px;
+  border-radius: 10px;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: transform 0.2s ease, opacity 0.2s ease;
+}
+#rotate-hint.show { transform: translate(-50%, 0); opacity: 1; }
+
+/* Touch layout: speed panel moves up under the biome bar so the thumbs own
+   the bottom-right corner. */
+body.has-touch #hud-bottom-right {
+  top: max(62px, calc(env(safe-area-inset-top) + 56px));
+  bottom: auto;
+  right: max(14px, env(safe-area-inset-right));
+  gap: 4px;
+}
+body.has-touch #speed-val { font-size: 34px; }
+body.has-touch .speed-unit { font-size: 10px; }
+body.has-touch .stamina-track { width: 84px; }
+body.has-touch .status-pills .pill { font-size: 8px; padding: 2px 6px; }
+body.has-touch #run-timer { font-size: 24px; }
+body.has-touch .progress-wrap { width: 150px; }
+body.has-touch .biome-jump-bar button { padding: 7px 9px; }   /* finger-sized taps */
+
+/* Phones: compact HUD + overlay cards */
+@media (max-width: 900px) {
+  #hud-top-left { left: 12px; }
+  #hud-top-right { right: 12px; gap: 6px; }
+  .zone-pill { font-size: 10px; padding: 4px 8px; }
+  #hud-center-toast { font-size: 12px; padding: 6px 14px; }
+  .overlay-card { padding: 20px 18px; width: min(520px, 94vw); max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); overflow-y: auto; }
+  .overlay-card h1 { font-size: 30px; }
+  .overlay-card h2 { font-size: 22px; }
+  .subtitle { font-size: 12px; margin-bottom: 14px; }
+  .controls-grid { font-size: 12px; padding: 10px 12px; margin-bottom: 14px; }
+  .btn-primary, .btn-secondary { min-height: 48px; padding: 13px 22px; touch-action: manipulation; }
+}
+
+@media (max-height: 480px) {
+  .overlay-card { padding: 14px 18px; }
+  .overlay-card h1 { font-size: 26px; margin-bottom: 2px; }
+  .brand-tag { margin-bottom: 4px; font-size: 10px; }
+  .subtitle { margin-bottom: 10px; }
+  .controls-grid { gap: 4px 12px; padding: 8px 12px; margin-bottom: 10px; font-size: 11.5px; }
+  .best-line { margin-top: 4px; }
+  .credit-line { margin-top: 6px; font-size: 11px; }
+  .stats-grid { margin-bottom: 10px; }
+  #run-timer { font-size: 22px; }
+  .zone-pill { font-size: 9px; }
+  .progress-wrap { width: 140px; }
+  #hud-controls-hint { display: none; }
+}
+
+@media (max-height: 420px) {
+  .tbtn.round { width: 72px; height: 72px; font-size: 22px; }
+  .tbtn.act { height: 46px; font-size: 11px; }
+  #touch-actions { grid-template-columns: repeat(2, minmax(66px, 78px)); gap: 8px; }
+  #hud-bottom-right { top: max(52px, calc(env(safe-area-inset-top) + 46px)); }
+  body.has-touch #speed-val { font-size: 28px; }
+  body.has-touch #fps-badge { display: none; }
+}
+
+/* Circular Heading-Up Mini-Map Radar & Live Elevation Profile */
+#hud-radar-wrap {
+  position: absolute;
+  bottom: max(62px, calc(env(safe-area-inset-bottom) + 58px));
+  left: max(24px, env(safe-area-inset-left));
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  pointer-events: none;
+}
+.radar-ring {
+  width: 118px;
+  height: 118px;
+  border-radius: 50%;
+  background: rgba(10, 13, 21, 0.82);
+  border: 1.5px solid rgba(255, 255, 255, 0.22);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.52), inset 0 0 18px rgba(255, 64, 132, 0.16);
+  overflow: hidden;
+}
+#minimap-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.radar-telemetry {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 4px;
+}
+.radar-alt {
+  font-size: 13px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+  color: #f4f8fc;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.75);
+}
+.radar-lbl {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.11em;
+  color: rgba(255, 168, 108, 0.85);
+}
+#elev-canvas {
+  width: 108px;
+  height: 28px;
+  display: block;
+  background: rgba(12, 16, 22, 0.52);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 5px;
+}
+body.has-touch #hud-radar-wrap { display: none; }
+@media (max-width: 860px), (max-height: 520px) {
+  #hud-radar-wrap { display: none; }
+}
+@media (max-width: 860px) {
+  #hud-controls-hint { display: none; }
 }
